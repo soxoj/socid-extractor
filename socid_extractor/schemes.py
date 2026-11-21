@@ -1037,7 +1037,10 @@ schemes = {
     'GitHub API': {
         'url_hints': ('api.github.com', 'github.com'),
         'flags': ['gists_url', 'received_events_url'],
-        'regex': r'^({[\S\s]+?})$',
+        # greedy on purpose: with re.MULTILINE a non-greedy match stops at the
+        # first line that ends in `}`, and an authorized request for your own
+        # account appends a nested `plan` object as the last key
+        'regex': r'^({[\S\s]+})$',
         'extract_json': True,
         'url_mutations': [
             {
