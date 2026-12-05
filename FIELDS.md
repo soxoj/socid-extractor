@@ -25,6 +25,7 @@ If `name` is a login/handle, map it to `username`.
 | `image_bg` | Background / banner image URL | `banner`, `cover`, `bannerImageURL`, `cover_250_url` |
 | `website` | Personal website URL | `url`, `domain_url`, `external_url`, `blog_url` |
 | `email` | Public email | -- |
+| `iban` | Bank account number a profile publishes to be paid into | bunq.me `alias.iban` |
 | `occupation` | Job title / profession | `jobTitle`, `work`, `speciality` |
 | `company` | Employer / organization | `company_name`, `organization`, `worksFor` |
 | `interests` | Interests / hobbies (free text) | `interest_names` |
@@ -126,6 +127,8 @@ role                  # rank or account kind on the platform: Moderator, Member,
 substack_follower_range  # Substack's own coarse band, which it reports
                          # even for profiles that hide the exact count
 bestseller_tier       # Substack, the paid-subscriber floor behind the badge
+bunq_invite_username  # bunq's own invite handle, either generated
+                      # (FirstnameColourAnimal12) or initials + surname
 
 # Wrong -- should use standard names:
 xvideos_user_id       # -> uid
