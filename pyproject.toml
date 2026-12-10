@@ -129,4 +129,5 @@ markers = [
     "rate_limited: anti-bot / captcha / rate limiting from the site",
     "requires_cookies: cookies are required to get content",
     "ai_eval: hits the real OpenAI API; needs OPENAI_API_KEY (skipped otherwise)",
+    "network: fetches a live third-party site; skipped unless SOCID_NETWORK_TESTS=1",
 ]

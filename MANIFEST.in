@@ -1,0 +1,9 @@
+# Data files the test suite reads. setuptools ships test modules by default but
+# no data files, so without this an sdist has tests that cannot run: a
+# packager who builds from the sdist gets FileNotFoundError instead of a suite.
+# Every test module, plus conftest.py (which holds the offline/network gate)
+# and tests/__init__.py. setuptools only picks up tests/test*.py on its own.
+include FIELDS.md
+recursive-include tests *.py
+recursive-include tests/fixtures *
+recursive-include tests/ai_fallback/fixtures *
