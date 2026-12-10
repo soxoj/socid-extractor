@@ -6,6 +6,11 @@ import pytest
 from socid_extractor.activation import get_twitter_headers
 from socid_extractor.main import parse, extract, mutate_url, HEADERS
 
+# Every test in this file fetches a live third-party page. The marker lets the
+# suite skip the file offline; tests/conftest.py turns it into a skip unless
+# SOCID_NETWORK_TESTS=1 is set.
+pytestmark = pytest.mark.network
+
 
 def test_lemmy_api():
     """Lemmy API"""
