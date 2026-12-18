@@ -2075,3 +2075,12 @@ def test_bunq_me_api():
     body, status = _bunq_me_profile('noonewouldeverusethis7')
     assert status == 404
     assert extract(body) == {}
+
+
+def test_phpbb_subsilver2():
+    """phpBB (subsilver2)"""
+    info = extract(parse('http://www.reichmann.it/foren/memberlist.php?username=Bionic')[0])
+
+    assert info.get('uid') == '7'
+    assert info.get('username') == 'Bionic'
+    assert info.get('role') == 'Site Admin'

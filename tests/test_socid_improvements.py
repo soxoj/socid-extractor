@@ -2822,3 +2822,24 @@ def test_bunq_me_api_country_code_and_iban_country_can_differ():
     info = extract(_bunq_me_body('NL', 'DE00000000000000000000'))
     assert info.get('country_code') == 'NL'
     assert info.get('iban') == 'DE00000000000000000000'
+
+
+def test_phpbb_subsilver2_memberlist():
+    """subsilver2 member list filtered by name: fixed columns, one member row;
+    a page without the member-list sort headers is not read."""
+    header = '<a href="./memberlist.php?username=Bionic&amp;mode=&amp;sk=c&amp;sd=d">Registriert</a><a href="./ucp.php?mode=login">x</a>'
+    row = '''<tr class="row2"> <td class="gen">&nbsp;1&nbsp;</td>
+    <td class="genmed"><a href="./memberlist.php?mode=viewprofile&amp;u=7&amp;sid=x" class="username-coloured">Bionic</a></td>
+    <td class="genmed">&nbsp;Fr Feb 17, 2006 18:05&nbsp;</td> <td class="gen">1.207</td>
+    <td class="gen"><img src="./images/ranks/admin.gif" alt="Site Admin" title="Site Admin" /></td>
+    <td class="gen">&nbsp;</td> <td class="gen">&nbsp;</td>
+    <td class="gen">&nbsp;<a href="http://www.photo-reichmann.de"><img src="icon_contact_www.gif" /></a>&nbsp;</td> </tr>'''
+    info = extract(header + row)
+    assert info['_extractor'] == 'phpBB (subsilver2)'
+    assert info['uid'] == '7'
+    assert info['username'] == 'Bionic'
+    assert info['created_at'] == 'Fr Feb 17, 2006 18:05'
+    assert info['posts_count'] == '1207'
+    assert info['role'] == 'Site Admin'
+    assert info['website'] == 'http://www.photo-reichmann.de'
+    assert extract(header.replace('sk=c', 'sk=a') + row) == {}
