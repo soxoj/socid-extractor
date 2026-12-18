@@ -2822,3 +2822,30 @@ def test_bunq_me_api_country_code_and_iban_country_can_differ():
     info = extract(_bunq_me_body('NL', 'DE00000000000000000000'))
     assert info.get('country_code') == 'NL'
     assert info.get('iban') == 'DE00000000000000000000'
+
+
+def test_flarum_user_fixture():
+    """Older Flarum builds inline the payload in app.load(...); group names come
+    from the included resources; a page whose document is not a user yields nothing."""
+    doc = {
+        "apiDocument": {
+            "data": {"type": "users", "id": "7", "attributes": {
+                "username": "jan", "displayName": "Jan V", "avatarUrl": "https://f.example/a.png",
+                "joinTime": "2020-01-02T03:04:05+00:00", "commentCount": 12, "discussionCount": 3},
+                "relationships": {"groups": {"data": [{"type": "groups", "id": "4"}]}}},
+            "included": [{"type": "groups", "id": "4", "attributes": {"nameSingular": "Mod"}},
+                         {"type": "groups", "id": "1", "attributes": {"nameSingular": "Admin"}}]}}
+    page = ('<html><script>flarum.core.app.load(' + json.dumps(doc, separators=(',', ':'))
+            + ');flarum.core.app.bootExtensions(flarum.extensions);</script></html>')
+    info = extract(page)
+    assert info['_extractor'] == 'Flarum user'
+    assert info['uid'] == '7'
+    assert info['fullname'] == 'Jan V'
+    assert info['posts_count'] == '12'
+    assert info['topics_count'] == '3'
+    assert info['groups'] == "['Mod']"
+
+    doc['apiDocument']['data'] = {"type": "discussions", "id": "1", "attributes": {}}
+    page = ('<script id="flarum-json-payload" type="application/json">'
+            + json.dumps(doc, separators=(',', ':')) + '</script>"type":"users"')
+    assert extract(page).get('_extractor') != 'Flarum user'

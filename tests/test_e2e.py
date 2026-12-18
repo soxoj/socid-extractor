@@ -2075,3 +2075,14 @@ def test_bunq_me_api():
     body, status = _bunq_me_profile('noonewouldeverusethis7')
     assert status == 404
     assert extract(body) == {}
+
+
+def test_flarum_user():
+    """Flarum user"""
+    info = extract(parse('https://forum.id-extras.com/u/Ariel')[0])
+
+    assert info.get('uid') == '270'
+    assert info.get('username') == 'Ariel'
+    assert info.get('created_at') == '2022-09-21T14:40:39+00:00'
+    assert 'Admin' in info.get('groups')
+    assert int(info.get('posts_count')) > 1000
