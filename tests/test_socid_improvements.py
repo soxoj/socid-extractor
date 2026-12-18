@@ -2822,3 +2822,28 @@ def test_bunq_me_api_country_code_and_iban_country_can_differ():
     info = extract(_bunq_me_body('NL', 'DE00000000000000000000'))
     assert info.get('country_code') == 'NL'
     assert info.get('iban') == 'DE00000000000000000000'
+
+
+def test_smf_profile_fixture():
+    """SMF labels are localised, so values are read by shape: the posts row is
+    "N (x per day)", an "N/A" registration date is dropped, a hidden last visit
+    leaves only date + local time + language, and on-site links are not socials."""
+    page = '''<div id="basicinfo"><div class="username"><h4>Bob <span class="position">Member</span></h4></div>
+    <img class="avatar" src="https://f.example/avatars/1.png">
+    <ul><li><a href="https://f.example/index.php?action=pm"><span class="main_icons im_on"></span></a></li>
+    <li><a href="https://bob.example/"><span class="main_icons www"></span></a></li>
+    <li><a href="https://github.com/bob"><img src="g.png"></a></li></ul>
+    <a href="https://f.example/index.php?action=profile;area=showposts;u=42">Show posts</a></div>
+    <div id="detailedinfo"><dl class="settings"><dt>Score:</dt><dd>7</dd><dt>Сообщений:</dt><dd>1,726 (0.3 в день)</dd></dl>
+    <dl class="settings noborder"><dt>Дата регистрации:</dt><dd>N/A</dd><dt>Время:</dt><dd>19 декабря 2026, 00:03</dd>
+    <dt>Язык:</dt><dd>Russian</dd></dl></div>'''
+    info = extract(page)
+    assert info['_extractor'] == 'SMF profile'
+    assert info['uid'] == '42'
+    assert info['username'] == 'Bob'
+    assert info['role'] == 'Member'
+    assert info['website'] == 'https://bob.example/'
+    assert info['links'] == "['https://bob.example/', 'https://github.com/bob']"
+    assert info['posts_count'] == '1726'
+    assert 'created_at' not in info
+    assert 'latest_activity_at' not in info

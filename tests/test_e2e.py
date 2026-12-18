@@ -2075,3 +2075,15 @@ def test_bunq_me_api():
     body, status = _bunq_me_profile('noonewouldeverusethis7')
     assert status == 404
     assert extract(body) == {}
+
+
+def test_smf_profile():
+    """SMF profile"""
+    info = extract(parse('https://forum.crazy-orc.org/index.php?action=profile;user=ManuDevil')[0])
+
+    assert info.get('uid') == '1'
+    assert info.get('username') == 'ManuDevil'
+    assert info.get('website') == 'https://www.manudevil.com'
+    assert 'https://www.github.com/ManuDevil' in info.get('links')
+    assert info.get('created_at') == '08 Mars 2007 à 20:46:52'
+    assert int(info.get('posts_count')) > 6000
