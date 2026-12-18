@@ -1912,7 +1912,7 @@ def test_xenforo():
     info = extract(parse('https://nullcave.club/members/?username=lomba_ii')[0])
 
     assert info.get('uid') == '36147'
-    assert info.get('username') == 'lomba_ii'
+    assert info.get('username') == 'lomba_II'  # as shown in the member header; the URL slug is lower-cased
     # XenForo renders times in the viewer's timezone, so only the date is stable
     assert info.get('created_at', '').startswith('2024-01-3')
     assert info.get('posts_count', '').isdigit()
