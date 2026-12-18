@@ -274,5 +274,6 @@
 269 | bbPress | [bbpress](https://github.com/soxoj/socid-extractor/search?q=test_bbpress) |  |
 270 | BuddyPress | [buddypress](https://github.com/soxoj/socid-extractor/search?q=test_buddypress) |  |
 271 | Vanilla | [vanilla](https://github.com/soxoj/socid-extractor/search?q=test_vanilla), [vanilla_about_panel](https://github.com/soxoj/socid-extractor/search?q=test_vanilla_about_panel) |  |
+272 | MyBB get_users API | [mybb_get_users](https://github.com/soxoj/socid-extractor/search?q=test_mybb_get_users) |  |
 
-The table has been updated at 2026-11-20 12:28:22.745496 UTC
+The table has been updated at 2026-12-18 21:43:47.493131 UTC

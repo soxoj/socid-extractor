@@ -2822,3 +2822,13 @@ def test_bunq_me_api_country_code_and_iban_country_can_differ():
     info = extract(_bunq_me_body('NL', 'DE00000000000000000000'))
     assert info.get('country_code') == 'NL'
     assert info.get('iban') == 'DE00000000000000000000'
+
+
+def test_mybb_get_users_fixture():
+    """get_users is a prefix search; the queried member's name is contained in all others."""
+    body = '[{"uid":"76","id":"GroznyBorz","text":"GroznyBorz"},{"uid":"330","id":"GroznyBorzYouTube","text":"GroznyBorzYouTube"}]'
+    info = extract(body)
+    assert info['_extractor'] == 'MyBB get_users API'
+    assert info['uid'] == '76'
+    assert info['username'] == 'GroznyBorz'
+    assert extract('[]') == {}

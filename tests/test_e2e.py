@@ -2075,3 +2075,11 @@ def test_bunq_me_api():
     body, status = _bunq_me_profile('noonewouldeverusethis7')
     assert status == 404
     assert extract(body) == {}
+
+
+def test_mybb_get_users():
+    """MyBB get_users API"""
+    info = extract(parse('https://alfa-power.de/xmlhttp.php?action=get_users&query=admin')[0])
+
+    assert info.get('uid') == '1'
+    assert info.get('username') == 'admin'

@@ -417,6 +417,19 @@ def _xenforo_profile(page):
     })
 
 
+def _searched_member(data, name_key):
+    """Member-name autocomplete endpoints (Invision findMember, MyBB get_users)
+    list every member whose name starts with (on some boards: contains) the
+    query. The answer does not say what was asked, but the member asked for is
+    the one whose name is contained in all the others."""
+    members = [m for m in data if isinstance(m, dict) and m.get(name_key)] if isinstance(data, list) else []
+    for m in members:
+        name = str(m[name_key]).lower()
+        if all(name in str(o[name_key]).lower() for o in members):
+            return m
+    return {}
+
+
 def _phpbb_profile(page):
     """Read what a phpBB board shows about one member, which has no API behind it.
 
@@ -6215,6 +6228,21 @@ schemes = {
             'visits_count': lambda x: x.get('visits_count'),
             'points': lambda x: x.get('points'),
             'role': lambda x: x.get('role'),
+        },
+    },
+    'MyBB get_users API': {
+        'url_hints': ('xmlhttp.php?action=get_users',),
+        'flags': ['[{"uid":"', '"id":"', '"text":"'],
+        'regex': r'^\s*(\[\{"uid":"\d+","id":[\s\S]*\])\s*$',
+        'extract_json': True,
+        'transforms': [
+            json.loads,
+            lambda x: _searched_member(x, 'id'),
+            json.dumps,
+        ],
+        'fields': {
+            'uid': lambda x: x.get('uid'),
+            'username': lambda x: x.get('id'),
         },
     },
 }
