@@ -126,6 +126,8 @@ role                  # rank or account kind on the platform: Moderator, Member,
 substack_follower_range  # Substack's own coarse band, which it reports
                          # even for profiles that hide the exact count
 bestseller_tier       # Substack, the paid-subscriber floor behind the badge
+tweakers_karma_status # Tweakers, the rank its karma earns ("Karmastatus")
+tweakers_subscription # Tweakers, the paid plan shown on the profile ("Abonnement")
 
 # Wrong -- should use standard names:
 xvideos_user_id       # -> uid

@@ -6273,7 +6273,7 @@ schemes = {
             'username': lambda x: x.select_one('.memberInfo h1').get_text(strip=True),
             'fullname': lambda x: _tweakers_text(x, 'Naam'),
             'image': lambda x: x.select_one('.galleryHeading a.thumb img')['src'],
-            'tweakers_title': lambda x: x.select_one('.memberInfo p.crewLabel').get_text(strip=True),
+            'role': lambda x: x.select_one('.memberInfo p.crewLabel').get_text(strip=True),
             'created_at': lambda x: _tweakers_registered(x, 0),
             'updated_at': lambda x: _tweakers_registered(x, 1),
             'birthday': lambda x: _nl_date(_tweakers_text(x, 'Geboortedatum')),
