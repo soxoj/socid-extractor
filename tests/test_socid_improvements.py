@@ -2822,3 +2822,27 @@ def test_bunq_me_api_country_code_and_iban_country_can_differ():
     info = extract(_bunq_me_body('NL', 'DE00000000000000000000'))
     assert info.get('country_code') == 'NL'
     assert info.get('iban') == 'DE00000000000000000000'
+def test_tweakers_profile_fixture():
+    """Ranking prefixes and Dutch thousands separators are stripped; a profile
+    that was never edited has no updated_at; empty personal fields are left out."""
+    page = '''<title>Jan - Profiel - Tweakers</title>
+    <div class="galleryHeading"><a href="https://tweakers.net/gallery/4242/" class="thumb community">
+    <img src="https://tweakers.net/i/x/u/4242/a.png"></a>
+    <div class="memberInfo"><h1>Jan </h1>
+    <p class="registered">Geregistreerd op 3 maart 2010. </p></div></div>
+    <table class="galleryInnerTable">
+    <tr><td class="title">Woonplaats</td><td>Utrecht</td></tr>
+    <tr><td class="title">Aantal reacties</td><td> <span class="ranking">#817</span>
+      <a href="#">2.585</a> (0,32 per dag) </td></tr>
+    <tr><td class="title">Laatste reactie</td><td>1 januari 2026 09:05</td></tr>
+    </table>'''
+    info = extract(page)
+    assert info['_extractor'] == 'Tweakers profile'
+    assert info['uid'] == '4242'
+    assert info['username'] == 'Jan'
+    assert info['created_at'] == '2010-03-03'
+    assert 'updated_at' not in info
+    assert 'fullname' not in info
+    assert info['location'] == 'Utrecht'
+    assert info['comments_count'] == '2585'
+    assert info['latest_activity_at'] == '2026-01-01 09:05'

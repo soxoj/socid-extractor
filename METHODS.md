@@ -276,3 +276,67 @@
 271 | Vanilla | [vanilla](https://github.com/soxoj/socid-extractor/search?q=test_vanilla), [vanilla_about_panel](https://github.com/soxoj/socid-extractor/search?q=test_vanilla_about_panel) |  |
 
 The table has been updated at 2026-11-20 12:28:22.745496 UTC
+208 | Snapchat profile |  |  |
+209 | Flipboard profile |  |  |
+210 | Clubhouse profile |  |  |
+211 | Coda.io profile |  |  |
+212 | Poe.com profile |  |  |
+213 | Gumroad profile |  |  |
+214 | Mastodon HTML profile |  |  |
+215 | Discourse HTML profile | [discourse_html_profile](https://github.com/soxoj/socid-extractor/search?q=test_discourse_html_profile) |  |
+216 | Mastodon API |  |  |
+217 | FL.ru |  |  |
+218 | Manifold Markets |  |  |
+219 | VSCO |  |  |
+220 | Mojang API |  |  |
+221 | OP.GG |  |  |
+222 | coder.social |  |  |
+223 | GOG |  |  |
+224 | Kick API |  |  |
+225 | Academia.edu |  |  |
+226 | TradingView |  |  |
+227 | Geocaching |  |  |
+228 | Rutracker |  |  |
+229 | Weburg |  |  |
+230 | Pokemon Showdown |  |  |
+231 | ImageShack |  |  |
+232 | Replit |  |  |
+233 | Itch.io |  |  |
+234 | Giphy |  |  |
+235 | Wattpad HTML profile |  |  |
+236 | Venmo |  |  |
+237 | Tumblr blog |  |  |
+238 | Drive2.ru |  |  |
+239 | Lichess API |  |  |
+240 | Hackerrank API |  |  |
+241 | Kongregate API |  |  |
+242 | WordPress.com site API |  |  |
+243 | Codecademy profile |  |  |
+244 | About.me profile |  |  |
+245 | Fur Affinity profile |  |  |
+246 | Pikabu profile |  |  |
+247 | Codepen profile |  |  |
+248 | Letterboxd profile |  |  |
+249 | Gitee profile |  |  |
+250 | Slack workspace |  |  |
+251 | Instructables member |  |  |
+252 | Envato Author profile |  |  |
+253 | Kwork freelancer |  |  |
+254 | Freesound user |  |  |
+255 | Star Citizen citizen |  |  |
+256 | Dribbble profile |  |  |
+257 | Depop shop |  |  |
+258 | ModDB member |  |  |
+259 | Xbox Gamertag |  |  |
+260 | DonationAlerts streamer |  |  |
+261 | CCM profile |  |  |
+262 | Wikidot user |  |  |
+263 | Couchsurfing person |  |  |
+264 | ReverbNation artist |  |  |
+265 | XenForo | [xenforo](https://github.com/soxoj/socid-extractor/search?q=test_xenforo) |  |
+266 | Lemmy API | [lemmy_api](https://github.com/soxoj/socid-extractor/search?q=test_lemmy_api) |  |
+267 | NodeBB API | [nodebb_api](https://github.com/soxoj/socid-extractor/search?q=test_nodebb_api) |  |
+268 | phpBB | [phpbb](https://github.com/soxoj/socid-extractor/search?q=test_phpbb), [phpbb_author_search](https://github.com/soxoj/socid-extractor/search?q=test_phpbb_author_search) | requests from GitHub Actions CI servers are blocked |
+269 | Tweakers profile | [tweakers](https://github.com/soxoj/socid-extractor/search?q=test_tweakers) |  |
+
+The table has been updated at 2026-12-18 20:51:00.162412 UTC

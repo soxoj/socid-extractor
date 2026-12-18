@@ -834,6 +834,53 @@ def _wikidot_field(soup, label):
                 return dd.get_text(' ', strip=True) or None
     return None
 
+_NL_MONTHS = {
+    'januari': 1, 'februari': 2, 'maart': 3, 'april': 4, 'mei': 5, 'juni': 6,
+    'juli': 7, 'augustus': 8, 'september': 9, 'oktober': 10, 'november': 11, 'december': 12,
+}
+
+
+def _nl_date(text):
+    """'11 juni 1999' -> '1999-06-11'; '10 december 2026 20:06' -> '2026-12-10 20:06'."""
+    m = re.search(r'(\d{1,2}) ([a-z]+) (\d{4})(?: (\d{1,2}:\d{2}))?', text or '')
+    if not m or m.group(2) not in _NL_MONTHS:
+        return None
+    date = '%s-%02d-%02d' % (m.group(3), _NL_MONTHS[m.group(2)], int(m.group(1)))
+    return f'{date} {m.group(4)}' if m.group(4) else date
+
+
+def _tweakers_cell(soup, label):
+    """Tweakers gallery tables are rows of <td class="title">label</td><td>value</td>."""
+    for td in soup.select('table.galleryInnerTable td.title'):
+        if td.get_text(strip=True) == label:
+            return td.find_next_sibling('td')
+    return None
+
+
+def _tweakers_text(soup, label):
+    cell = _tweakers_cell(soup, label)
+    return cell.get_text(' ', strip=True) or None if cell else None
+
+
+def _tweakers_count(soup, label):
+    """Stat cells read '<span class="ranking">#817</span> 2.585 (0,32 per dag)':
+    skip the ranking and drop the Dutch thousands separators."""
+    cell = _tweakers_cell(soup, label)
+    if not cell:
+        return None
+    text = ' '.join(s for s in cell.find_all(string=True)
+                    if not s.find_parent('span', class_='ranking'))
+    m = re.search(r'\d[\d.]*', text)
+    return m.group(0).replace('.', '') if m else None
+
+
+def _tweakers_registered(soup, index):
+    """'Geregistreerd op 11 juni 1999, laatste wijziging 5 februari 2025.'"""
+    text = soup.select_one('.memberInfo p.registered').get_text(' ', strip=True)
+    parts = [p for p in text.split(',') if _nl_date(p)]
+    return _nl_date(parts[index]) if len(parts) > index else None
+
+
 def _sc_value(soup, label, strip=None):
     """Star Citizen profile field lookup: find <p class="entry"> with given
     <span class="label">label</span> and return its <strong class="value">."""
@@ -6216,6 +6263,39 @@ schemes = {
             'points': lambda x: x.get('points'),
             'role': lambda x: x.get('role'),
         },
+    },
+    'Tweakers profile': {
+        'url_hints': ('tweakers.net',),
+        'flags': ['class="galleryHeading"', 'Profiel - Tweakers</title>'],
+        'bs': True,
+        'fields': {
+            'uid': lambda x: _search_group(r'/gallery/(\d+)/', x.select_one('.galleryHeading a.thumb')['href']),
+            'username': lambda x: x.select_one('.memberInfo h1').get_text(strip=True),
+            'fullname': lambda x: _tweakers_text(x, 'Naam'),
+            'image': lambda x: x.select_one('.galleryHeading a.thumb img')['src'],
+            'tweakers_title': lambda x: x.select_one('.memberInfo p.crewLabel').get_text(strip=True),
+            'created_at': lambda x: _tweakers_registered(x, 0),
+            'updated_at': lambda x: _tweakers_registered(x, 1),
+            'birthday': lambda x: _nl_date(_tweakers_text(x, 'Geboortedatum')),
+            'location': lambda x: _tweakers_text(x, 'Woonplaats'),
+            'occupation': lambda x: _tweakers_text(x, 'Beroep'),
+            'education': lambda x: _tweakers_text(x, 'Opleiding'),
+            'website': lambda x: _tweakers_cell(x, 'Homepage').find('a')['href'],
+            'comments_count': lambda x: _tweakers_count(x, 'Aantal reacties'),
+            'posts_count': lambda x: _tweakers_count(x, 'Forumreacties'),
+            'views_count': lambda x: _tweakers_count(x, 'Profielviews'),
+            'karma': lambda x: _tweakers_count(x, 'Karma'),
+            'tweakers_karma_status': lambda x: _tweakers_text(x, 'Karmastatus'),
+            'tweakers_subscription': lambda x: _tweakers_text(x, 'Abonnement'),
+            'latest_activity_at': lambda x: _nl_date(_tweakers_text(x, 'Laatste reactie')),
+        },
+        # Without an authId cookie every page 302s to the DPG Media consent
+        # wall; any UUID passes it (a real privacygate-confirm sets one).
+        'url_mutations': [{
+            'from': r'https?://(?:www\.)?tweakers\.net/gallery/(?P<username>[^/?#]+)',
+            'to': 'https://tweakers.net/gallery/{username}/',
+            'headers': {'Cookie': 'authId=00000000-0000-4000-8000-000000000000'},
+        }],
     },
 }
 

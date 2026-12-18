@@ -2075,3 +2075,18 @@ def test_bunq_me_api():
     body, status = _bunq_me_profile('noonewouldeverusethis7')
     assert status == 404
     assert extract(body) == {}
+def test_tweakers():
+    """Tweakers profile"""
+    url, add_headers = mutate_url('https://tweakers.net/gallery/femme')[0]
+    info = extract(parse(url, headers=add_headers)[0])
+
+    assert info.get('uid') == '1'
+    assert info.get('username') == 'Femme'
+    assert info.get('fullname') == 'Femme Taken'
+    assert info.get('created_at') == '1999-06-11'
+    assert info.get('birthday') == '1979-08-17'
+    assert info.get('location') == 'Bronckhorst'
+    assert info.get('website') == 'https://loqio.nl'
+    assert '/u/1/' in info.get('image')
+    assert int(info.get('karma')) > 400000
+    assert int(info.get('posts_count')) > 20000
