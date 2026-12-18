@@ -2075,3 +2075,12 @@ def test_bunq_me_api():
     body, status = _bunq_me_profile('noonewouldeverusethis7')
     assert status == 404
     assert extract(body) == {}
+
+
+def test_invision_find_member():
+    """Invision findMember API"""
+    info = extract(parse('https://www.escaped.net/index.php?app=core&module=system&controller=ajax&do=findMember&input=Maureduh')[0])
+
+    assert info.get('uid') == '1298'
+    assert info.get('username') == 'Maureduh'
+    assert info.get('role') == 'Members'

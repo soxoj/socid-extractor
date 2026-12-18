@@ -274,5 +274,6 @@
 269 | bbPress | [bbpress](https://github.com/soxoj/socid-extractor/search?q=test_bbpress) |  |
 270 | BuddyPress | [buddypress](https://github.com/soxoj/socid-extractor/search?q=test_buddypress) |  |
 271 | Vanilla | [vanilla](https://github.com/soxoj/socid-extractor/search?q=test_vanilla), [vanilla_about_panel](https://github.com/soxoj/socid-extractor/search?q=test_vanilla_about_panel) |  |
+272 | Invision findMember API | [invision_find_member](https://github.com/soxoj/socid-extractor/search?q=test_invision_find_member) |  |
 
-The table has been updated at 2026-11-20 12:28:22.745496 UTC
+The table has been updated at 2026-12-18 21:43:38.059704 UTC

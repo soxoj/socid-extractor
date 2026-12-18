@@ -417,6 +417,19 @@ def _xenforo_profile(page):
     })
 
 
+def _searched_member(data, name_key):
+    """Member-name autocomplete endpoints (Invision findMember, MyBB get_users)
+    list every member whose name starts with (on some boards: contains) the
+    query. The answer does not say what was asked, but the member asked for is
+    the one whose name is contained in all the others."""
+    members = [m for m in data if isinstance(m, dict) and m.get(name_key)] if isinstance(data, list) else []
+    for m in members:
+        name = str(m[name_key]).lower()
+        if all(name in str(o[name_key]).lower() for o in members):
+            return m
+    return {}
+
+
 def _phpbb_profile(page):
     """Read what a phpBB board shows about one member, which has no API behind it.
 
@@ -6215,6 +6228,26 @@ schemes = {
             'visits_count': lambda x: x.get('visits_count'),
             'points': lambda x: x.get('points'),
             'role': lambda x: x.get('role'),
+        },
+    },
+    'Invision findMember API': {
+        'url_hints': ('controller=ajax&do=findMember',),
+        'flags': ['[{"id":', '"value":"', '"extra":"', '"photo":"'],
+        # the id is a string in IPS 4.x and a number in later versions
+        'regex': r'^\s*(\[\{"id":"?\d+"?,"value":[\s\S]*\])\s*$',
+        'extract_json': True,
+        'transforms': [
+            json.loads,
+            lambda x: _searched_member(x, 'value'),
+            json.dumps,
+        ],
+        'fields': {
+            'uid': lambda x: str(x['id']) if x.get('id') is not None else None,
+            'username': lambda x: x.get('value'),
+            'role': lambda x: html.unescape(re.sub(r'<[^>]+>', '', x.get('extra') or '')).strip() or None,
+            # members without a picture get a letter avatar (data: URI) or the default photo
+            'image': lambda x: x.get('photo') if (x.get('photo') or '').startswith('http')
+            and '_default_photo.' not in x['photo'] else None,
         },
     },
 }
