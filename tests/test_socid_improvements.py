@@ -2822,6 +2822,8 @@ def test_bunq_me_api_country_code_and_iban_country_can_differ():
     info = extract(_bunq_me_body('NL', 'DE00000000000000000000'))
     assert info.get('country_code') == 'NL'
     assert info.get('iban') == 'DE00000000000000000000'
+
+
 def test_tweakers_profile_fixture():
     """Ranking prefixes and Dutch thousands separators are stripped; a profile
     that was never edited has no updated_at; empty personal fields are left out."""

@@ -2075,6 +2075,9 @@ def test_bunq_me_api():
     body, status = _bunq_me_profile('noonewouldeverusethis7')
     assert status == 404
     assert extract(body) == {}
+
+
+@pytest.mark.rate_limited  # Tweakers answers datacenter IPs (CI runners) with 429s
 def test_tweakers():
     """Tweakers profile"""
     url, add_headers = mutate_url('https://tweakers.net/gallery/femme')[0]
