@@ -275,4 +275,4 @@
 270 | BuddyPress | [buddypress](https://github.com/soxoj/socid-extractor/search?q=test_buddypress) |  |
 271 | Vanilla | [vanilla](https://github.com/soxoj/socid-extractor/search?q=test_vanilla), [vanilla_about_panel](https://github.com/soxoj/socid-extractor/search?q=test_vanilla_about_panel) |  |
 
-The table has been updated at 2026-11-20 12:28:22.745496 UTC
+The table has been updated at 2026-12-18 21:43:29.408785 UTC

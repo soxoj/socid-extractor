@@ -2822,3 +2822,24 @@ def test_bunq_me_api_country_code_and_iban_country_can_differ():
     info = extract(_bunq_me_body('NL', 'DE00000000000000000000'))
     assert info.get('country_code') == 'NL'
     assert info.get('iban') == 'DE00000000000000000000'
+
+
+def test_phpbb_author_search_activity():
+    """An author search adds the latest posts: an older theme keeps the date in a
+    plain <dd>, the hit count may carry a thousands separator, and forum/topic
+    names are unescaped and listed once, in order."""
+    post = '''<dl class="postprofile"> <dt class="author"> <a href="./memberlist.php?mode=viewprofile&amp;u=7">jan</a></dt>
+    <dd>Wed Jan 28, 2009 11:39 pm</dd> <dd>&nbsp;</dd>
+    <dd>Forum: <a href="./viewforum.php?f=3">Q&amp;A</a></dd>
+    <dd>Topic: <a href="./viewtopic.php?f=3&amp;t=9">Hello &quot;world&quot;</a></dd></dl>
+    <div class="postbody"><h3><a href="./viewtopic.php?p=11#p11">Re: Hello</a></h3></div>'''
+    page = ('<body id="phpbb"><h2 class="searchresults-title">Search found 2,643 matches</h2>'
+            + post + post.replace('jan</a></dt>\n    <dd>Wed Jan 28', 'jan</a></dt>\n    <dd>Tue Jan 27'))
+    info = extract(page)
+    assert info['_extractor'] == 'phpBB'
+    assert info['uid'] == '7'
+    assert info['last_posts_count'] == '2'
+    assert info['latest_activity_at'] == 'Wed Jan 28, 2009 11:39 pm'
+    assert info['posts_count'] == '2643'
+    assert info['forums'] == "['Q&A']"
+    assert info['topics'] == '[\'Hello "world"\']'
