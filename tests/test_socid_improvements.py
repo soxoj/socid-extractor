@@ -2822,3 +2822,32 @@ def test_bunq_me_api_country_code_and_iban_country_can_differ():
     info = extract(_bunq_me_body('NL', 'DE00000000000000000000'))
     assert info.get('country_code') == 'NL'
     assert info.get('iban') == 'DE00000000000000000000'
+
+
+def test_discuz_space_fixture():
+    """Discuz! labels are localised: the id comes off the send-PM link, counters
+    off the links they wrap, dates are the YYYY-M-D values of #pbbs in order;
+    a page whose links name two members yields nothing."""
+    page = '''<div id="uhd"><a href="home.php?mod=spacecp&amp;ac=friend&amp;op=add&amp;uid=7" id="a_friend_li_7">+</a>
+    <a href="home.php?mod=spacecp&amp;ac=pm&amp;touid=7" id="a_sendpm_7">PM</a>
+    <div class="icn avt"><img src="https://f.example/uc_server/avatar.php?uid=7&size=small" /></div>
+    <h2 class="mt"> jan</h2></div>
+    <a href="home.php?mod=space&amp;uid=7&amp;do=friend&amp;view=me&amp;from=space">好友数 3</a>
+    <a href="home.php?mod=space&uid=7&do=thread&view=me&type=reply&from=space">回帖数 1620</a>
+    <a href="home.php?mod=space&uid=7&do=thread&view=me&type=thread&from=space">主题数 12</a>
+    <a href="home.php?mod=spacecp&amp;ac=usergroup&amp;gid=10">新手上路</a>
+    <ul id="pbbs" class="pf_l"><li><em>在线时间</em>46 小时</li><li><em>注册时间</em>2022-9-24 11:40</li>
+    <li><em>最后访问</em>2026-12-6 17:54</li></ul>'''
+    info = extract(page)
+    assert info['_extractor'] == 'Discuz! space'
+    assert info['uid'] == '7'
+    assert info['username'] == 'jan'
+    assert info['image'] == 'https://f.example/uc_server/avatar.php?uid=7&size=small'
+    assert info['friends_count'] == '3'
+    assert info['replies_count'] == '1620'
+    assert info['topics_count'] == '12'
+    assert info['groups'] == "['新手上路']"
+    assert info['created_at'] == '2022-9-24 11:40'
+    assert info['latest_activity_at'] == '2026-12-6 17:54'
+
+    assert 'uid' not in extract(page.replace('id="a_sendpm_7"', 'id="a_sendpm_8"'))

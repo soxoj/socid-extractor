@@ -2075,3 +2075,13 @@ def test_bunq_me_api():
     body, status = _bunq_me_profile('noonewouldeverusethis7')
     assert status == 404
     assert extract(body) == {}
+
+
+def test_discuz_space():
+    """Discuz! space"""
+    info = extract(parse('https://www.emc.wiki/home.php?mod=space&username=zxw')[0])
+
+    assert info.get('uid') == '1'
+    assert info.get('username') == 'zxw'
+    assert info.get('created_at') == '2011-11-18 20:44'
+    assert '管理员' in info.get('groups')
