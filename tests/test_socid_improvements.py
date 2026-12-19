@@ -6,7 +6,7 @@ Each test documents *what* is verified (see docstrings on test functions and ass
 """
 import json
 
-from socid_extractor.main import extract
+from socid_extractor.main import extract, mutate_url
 from socid_extractor.postprocessor import Gravatar, StripInvalidGravatarUrls
 from socid_extractor.schemes import schemes
 from socid_extractor.utils import (
@@ -2822,6 +2822,76 @@ def test_bunq_me_api_country_code_and_iban_country_can_differ():
     info = extract(_bunq_me_body('NL', 'DE00000000000000000000'))
     assert info.get('country_code') == 'NL'
     assert info.get('iban') == 'DE00000000000000000000'
+
+
+def _github_user_body(extra=''):
+    # shortened api.github.com/users/<login> response; the fields the scheme
+    # reads, in GitHub's own order, with room for the authorized-only tail
+    return (
+        '{\n  "login": "octocat",\n  "id": 583231,\n'
+        '  "avatar_url": "https://avatars.githubusercontent.com/u/583231?v=4",\n'
+        '  "gravatar_id": "",\n  "name": "The Octocat",\n  "company": "@github",\n'
+        '  "blog": "https://github.blog",\n  "location": "San Francisco",\n'
+        '  "bio": "A cat",\n  "twitter_username": "github",\n'
+        '  "public_repos": 8,\n  "public_gists": 8,\n  "followers": 9999,\n'
+        '  "following": 9,\n  "hireable": null,\n'
+        '  "created_at": "2011-01-25T18:44:36Z",\n'
+        '  "gists_url": "https://api.github.com/users/octocat/gists{/gist_id}",\n'
+        '  "received_events_url": "https://api.github.com/users/octocat/received_events"'
+        + extra + '\n}'
+    )
+
+
+def test_github_api_authorized_own_account_response():
+    """An api.github.com user response that carries the authorized-only tail.
+
+    **Check:** asking about the account that owns the token adds seven private
+    fields, the last of them a nested `plan` object. Its closing brace sits on
+    a line of its own, so a non-greedy regex under re.MULTILINE used to cut the
+    JSON short there and the whole page's extraction died on the truncation.
+    """
+    authorized_tail = (
+        ',\n  "private_gists": 1,\n  "total_private_repos": 3,\n'
+        '  "owned_private_repos": 3,\n  "disk_usage": 12345,\n'
+        '  "collaborators": 0,\n  "two_factor_authentication": true,\n'
+        '  "plan": {\n    "name": "free",\n    "space": 976562499,\n'
+        '    "collaborators": 0,\n    "private_repos": 10000\n  }'
+    )
+    public = extract(_github_user_body())
+    authorized = extract(_github_user_body(authorized_tail))
+
+    assert public.get('uid') == '583231'
+    # the private tail must not cost us a single public field
+    assert authorized == public
+
+
+def test_buymeacoffee_api_fixture():
+    """The creator API: identity from data.profile, slug as username, empty strings dropped."""
+    page = json.dumps({'data': {
+        'fk_user_id': 15104, 'project_slug': 'johndoe', 'project_editor_name': 'John Doe',
+        'profile': {'profile_full_name': 'John Doe', 'profile_country': 'GB', 'profile_is_verified': False,
+                    'profile_picture_url': 'https://cdn.buymeacoffee.com/uploads/profile_pictures/a.png'},
+        'attributes': {'created_at': '2023-09-13T10:06:12.000000Z'},
+        'project_description_small': 'Designer', 'project_website': '', 'project_twitter_handle': None,
+        'followers_count': '5', 'posts_count': 0,
+    }})
+    info = extract(page)
+    assert info['_extractor'] == 'BuyMeACoffee API'
+    assert info['uid'] == '15104'
+    assert info['username'] == 'johndoe'
+    assert info['fullname'] == 'John Doe'
+    assert info['country_code'] == 'GB'
+    assert info['follower_count'] == '5'
+    assert info['created_at'] == '2023-09-13T10:06:12.000000Z'
+    assert 'website' not in info and 'twitter_username' not in info
+
+
+def test_buymeacoffee_and_medium_mutations():
+    """Profile URLs are sent to the endpoints that are not behind a challenge."""
+    assert mutate_url('https://buymeacoffee.com/johndoe')[0][0] == 'https://app.buymeacoffee.com/api/creators/slug/johndoe'
+    assert mutate_url('https://medium.com/@lys1n')[0][0] == 'https://medium.com/feed/@lys1n'
+    # the feed URL itself is not mutated again
+    assert not [u for u, _ in mutate_url('https://medium.com/feed/@lys1n') if u.startswith('https://medium.com/feed/')]
 
 
 def test_tweakers_profile_fixture():

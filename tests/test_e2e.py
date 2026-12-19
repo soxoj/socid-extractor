@@ -5,6 +5,7 @@ import pytest
 
 from socid_extractor.activation import get_twitter_headers
 from socid_extractor.main import parse, extract, mutate_url, HEADERS
+from socid_extractor.schemes import BOT_USER_AGENT
 
 
 def test_lemmy_api():
@@ -115,6 +116,7 @@ def test_instagram_api():
     assert 'image' in info
 
 
+@pytest.mark.rate_limited  # Cloudflare challenges non-browser clients on every profile page
 def test_medium():
     info = extract(parse('https://medium.com/@lys1n', timeout=10)[0])
 
@@ -125,6 +127,17 @@ def test_medium():
     assert info.get('is_suspended') == 'False'
     assert 'follower_count' in info
     assert 'following_count' in info
+
+
+def test_medium_rss():
+    """Medium RSS"""
+    url, headers = mutate_url('https://medium.com/@lys1n')[0]
+    info = extract(parse(url, headers=headers)[0])
+
+    assert info.get('_extractor') == 'Medium RSS'
+    assert info.get('username') == 'lys1n'
+    assert info.get('fullname') == 'Марк Лясин'
+    assert 'medium.com' in info.get('image', '')
 
 
 def test_odnoklassniki():
@@ -1464,7 +1477,8 @@ def test_duolingo_api():
 
 def test_chess_com_api_e2e():
     """Chess.com API"""
-    info = extract(parse('https://api.chess.com/pub/player/john')[0])
+    # Cloudflare challenges a browser User-Agent sent by a non-browser client
+    info = extract(parse('https://api.chess.com/pub/player/john', headers={'User-Agent': BOT_USER_AGENT})[0])
 
     assert info.get('chess_user_id') == '95037716'
     assert info.get('username') == 'john'
@@ -1604,12 +1618,19 @@ def test_spatial_e2e():
 
 
 def test_buymeacoffee():
-    """BuyMeACoffee"""
-    info = extract(parse('https://buymeacoffee.com/johndoe')[0])
+    """BuyMeACoffee API"""
+    # the profile page is behind a Cloudflare challenge; the mutation goes to the app API
+    url, headers = mutate_url('https://buymeacoffee.com/johndoe')[0]
+    info = extract(parse(url, headers=headers)[0])
 
-    assert info.get("fullname") == "John Doe"
-    assert info.get("bio") == "Designer &amp; Art Director, Growing brands.Welcome to my BMC page. If you like my content, please consider buying me a coffee. Thank you for your support!"
-    assert "15211" in info.get("image") or "cdn.buymeacoffee.com" in info.get("image")
+    assert info.get('_extractor') == 'BuyMeACoffee API'
+    assert info.get('uid') == '15104'
+    assert info.get('username') == 'johndoe'
+    assert info.get('fullname') == 'John Doe'
+    assert info.get('bio', '').startswith('Designer & Art Director, Growing brands.')
+    assert 'cdn.buymeacoffee.com' in info.get('image')
+    assert info.get('country_code') == 'GB'
+    assert info.get('created_at') == '2023-09-13T10:06:12.000000Z'
 
 
 @pytest.mark.github_failed
@@ -1677,7 +1698,8 @@ def test_instagram_graphql_bio_links_and_tagged_usernames():
 
 def test_snapchat():
     """Snapchat"""
-    info = extract(parse('https://www.snapchat.com/@teamsnapchat')[0])
+    # a browser User-Agent from a non-browser client gets a bare 403
+    info = extract(parse('https://www.snapchat.com/@teamsnapchat', headers={'User-Agent': BOT_USER_AGENT})[0])
 
     # Only the ld+json fields are asserted. Snapchat withholds the meta tags from
     # some clients -- CI gets a page with no description and no og:image, while
@@ -1687,8 +1709,6 @@ def test_snapchat():
     assert info.get('username') == 'teamsnapchat'
     assert info.get('fullname') == 'Team Snapchat'
     assert info.get('url') == 'https://www.snapchat.com/@teamsnapchat'
-    assert 'deeplink/snapcode' in info.get('snapcode_image', '')
-    assert 'username=teamsnapchat' in info.get('snapcode_image', '')
 
 
 def test_bio_site():
@@ -2021,8 +2041,9 @@ def test_vanilla_about_panel():
 def test_mediawiki_api():
     """MediaWiki API"""
     # the /w/ candidate is the one Wikipedia answers; the root one 404s
-    url = [u for u, _ in mutate_url('https://en.wikipedia.org/wiki/User:Jimbo_Wales') if '/w/api.php' in u][0]
-    info = extract(parse(url)[0])
+    # the mutation carries the descriptive User-Agent Wikimedia's policy asks for
+    url, headers = [m for m in mutate_url('https://en.wikipedia.org/wiki/User:Jimbo_Wales') if '/w/api.php' in m[0]][0]
+    info = extract(parse(url, headers=headers)[0])
 
     assert info.get('uid') == '24'
     assert info.get('username') == 'Jimbo Wales'
@@ -2051,6 +2072,7 @@ def _bunq_me_profile(username):
     return resp.text, resp.status_code
 
 
+@pytest.mark.rate_limited  # the API now answers 484 with a reCAPTCHA v3 challenge
 def test_bunq_me_api():
     """bunq.me API"""
     import re
