@@ -280,7 +280,7 @@
 275 | Invision findMember API | [invision_find_member](https://github.com/soxoj/socid-extractor/search?q=test_invision_find_member) |  |
 276 | MyBB get_users API | [mybb_get_users](https://github.com/soxoj/socid-extractor/search?q=test_mybb_get_users) | requests from GitHub Actions CI servers are blocked |
 277 | Flarum user | [flarum_user](https://github.com/soxoj/socid-extractor/search?q=test_flarum_user) |  |
-278 | Discuz! space | [discuz_space](https://github.com/soxoj/socid-extractor/search?q=test_discuz_space) |  |
+278 | Discuz! space | [discuz_space](https://github.com/soxoj/socid-extractor/search?q=test_discuz_space) | requests from GitHub Actions CI servers are blocked |
 279 | phpBB (subsilver2) | [phpbb_subsilver2](https://github.com/soxoj/socid-extractor/search?q=test_phpbb_subsilver2) |  |
 
-The table has been updated at 2026-12-19 11:42:54.484630 UTC
+The table has been updated at 2026-12-19 11:56:06.797497 UTC

@@ -2172,6 +2172,10 @@ def test_flarum_user():
     assert int(info.get('posts_count')) > 1000
 
 
+# Two of five GitHub runners timed out connecting to emc.wiki on #343
+# (19.12.2026, each after three reruns); our own machine gets the page in
+# 0.6 s every time. The fixture test covers the scheme in CI.
+@pytest.mark.github_failed
 def test_discuz_space():
     """Discuz! space"""
     info = extract(parse('https://www.emc.wiki/home.php?mod=space&username=zxw')[0])
