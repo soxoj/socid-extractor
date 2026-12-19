@@ -7,6 +7,12 @@ from urllib.parse import parse_qs, unquote, urlparse
 from .utils import *
 
 
+# Sites that answer a browser User-Agent from a non-browser client with a
+# challenge, but serve a client that says what it is (Wikimedia's UA policy asks
+# for exactly this: https://meta.wikimedia.org/wiki/User-Agent_policy)
+BOT_USER_AGENT = 'socid-extractor (+https://github.com/soxoj/socid-extractor)'
+
+
 def _habr_profile(page):
     """Read the author record Habr renders into its Pinia store.
 
@@ -865,6 +871,53 @@ def _wikidot_field(soup, label):
                 return dd.get_text(' ', strip=True) or None
     return None
 
+_NL_MONTHS = {
+    'januari': 1, 'februari': 2, 'maart': 3, 'april': 4, 'mei': 5, 'juni': 6,
+    'juli': 7, 'augustus': 8, 'september': 9, 'oktober': 10, 'november': 11, 'december': 12,
+}
+
+
+def _nl_date(text):
+    """'11 juni 1999' -> '1999-06-11'; '10 december 2026 20:06' -> '2026-12-10 20:06'."""
+    m = re.search(r'(\d{1,2}) ([a-z]+) (\d{4})(?: (\d{1,2}:\d{2}))?', text or '')
+    if not m or m.group(2) not in _NL_MONTHS:
+        return None
+    date = '%s-%02d-%02d' % (m.group(3), _NL_MONTHS[m.group(2)], int(m.group(1)))
+    return f'{date} {m.group(4)}' if m.group(4) else date
+
+
+def _tweakers_cell(soup, label):
+    """Tweakers gallery tables are rows of <td class="title">label</td><td>value</td>."""
+    for td in soup.select('table.galleryInnerTable td.title'):
+        if td.get_text(strip=True) == label:
+            return td.find_next_sibling('td')
+    return None
+
+
+def _tweakers_text(soup, label):
+    cell = _tweakers_cell(soup, label)
+    return cell.get_text(' ', strip=True) or None if cell else None
+
+
+def _tweakers_count(soup, label):
+    """Stat cells read '<span class="ranking">#817</span> 2.585 (0,32 per dag)':
+    skip the ranking and drop the Dutch thousands separators."""
+    cell = _tweakers_cell(soup, label)
+    if not cell:
+        return None
+    text = ' '.join(s for s in cell.find_all(string=True)
+                    if not s.find_parent('span', class_='ranking'))
+    m = re.search(r'\d[\d.]*', text)
+    return m.group(0).replace('.', '') if m else None
+
+
+def _tweakers_registered(soup, index):
+    """'Geregistreerd op 11 juni 1999, laatste wijziging 5 februari 2025.'"""
+    text = soup.select_one('.memberInfo p.registered').get_text(' ', strip=True)
+    parts = [p for p in text.split(',') if _nl_date(p)]
+    return _nl_date(parts[index]) if len(parts) > index else None
+
+
 def _sc_value(soup, label, strip=None):
     """Star Citizen profile field lookup: find <p class="entry"> with given
     <span class="label">label</span> and return its <strong class="value">."""
@@ -1068,7 +1121,10 @@ schemes = {
     'GitHub API': {
         'url_hints': ('api.github.com', 'github.com'),
         'flags': ['gists_url', 'received_events_url'],
-        'regex': r'^({[\S\s]+?})$',
+        # greedy on purpose: with re.MULTILINE a non-greedy match stops at the
+        # first line that ends in `}`, and an authorized request for your own
+        # account appends a nested `plan` object as the last key
+        'regex': r'^({[\S\s]+})$',
         'extract_json': True,
         'url_mutations': [
             {
@@ -1760,6 +1816,12 @@ schemes = {
     'Medium RSS': {
         'url_hints': ('medium.com',),
         'flags': ['<rss', 'medium.com', 'Stories by'],
+        # the profile page sits behind a Cloudflare challenge for non-browser
+        # clients; the author feed does not
+        'url_mutations': [{
+            'from': r'https?://medium\.com/@(?P<username>[^/?#]+)/?(?:[?#]|$)',
+            'to': 'https://medium.com/feed/@{username}',
+        }],
         'regex': r'<title><!\[CDATA\[Stories by (?P<fullname>[^\]]+?) on Medium\]\]></title>[\s\S]*?<link>https://medium\.com/@(?P<username>[^?/<\s]+)[\s\S]*?<image>\s*<url>(?P<image>[^<]+)</url>[\s\S]*?<lastBuildDate>(?P<latest_activity_at>[^<]+)</lastBuildDate>',
         'fields': {},
     },
@@ -3389,21 +3451,25 @@ schemes = {
                 # 60.5% of the wikis maigret knows keep api.php at the root
                 'from': r'https?://(?P<host>[^/?#]+)[^?#]*?/(?:wiki/)?User:(?P<username>[^/?#]+)',
                 'to': 'https://{host}/api.php?action=query&list=users&ususers={username}&usprop=editcount|registration|groups|gender&format=json',
+                'headers': {'User-Agent': BOT_USER_AGENT},
             },
             {
                 # another 31% under /w
                 'from': r'https?://(?P<host>[^/?#]+)[^?#]*?/(?:wiki/)?User:(?P<username>[^/?#]+)',
                 'to': 'https://{host}/w/api.php?action=query&list=users&ususers={username}&usprop=editcount|registration|groups|gender&format=json',
+                'headers': {'User-Agent': BOT_USER_AGENT},
             },
             {
                 # then /mediawiki
                 'from': r'https?://(?P<host>[^/?#]+)[^?#]*?/(?:wiki/)?User:(?P<username>[^/?#]+)',
                 'to': 'https://{host}/mediawiki/api.php?action=query&list=users&ususers={username}&usprop=editcount|registration|groups|gender&format=json',
+                'headers': {'User-Agent': BOT_USER_AGENT},
             },
             {
                 # and /wiki — the four together cover 97.6% of them
                 'from': r'https?://(?P<host>[^/?#]+)[^?#]*?/(?:wiki/)?User:(?P<username>[^/?#]+)',
                 'to': 'https://{host}/wiki/api.php?action=query&list=users&ususers={username}&usprop=editcount|registration|groups|gender&format=json',
+                'headers': {'User-Agent': BOT_USER_AGENT},
             },
         ],
         'fields': {
@@ -4093,6 +4159,12 @@ schemes = {
     },
     'BuyMeACoffee': {
         'url_hints': ('buymeacoffee.com',),
+        # Cloudflare challenges the profile page for non-browser clients; the
+        # app's creator API, which the page itself loads, is not challenged
+        'url_mutations': [{
+            'from': r'https?://(?:www\.)?buymeacoffee\.com/(?P<username>[A-Za-z0-9_-]+)/?(?:[?#]|$)',
+            'to': 'https://app.buymeacoffee.com/api/creators/slug/{username}',
+        }],
         'flags': ['buymeacoffee.com', 'og:title'],
         'bs': True,
         'fields': {
@@ -4111,8 +4183,9 @@ schemes = {
     },
     'Snapchat': {
         'url_hints': ('snapchat.com',),
-        # Not '@type":"ProfilePage' alone: schema.org is generic, the snapcode is not.
-        'flags': ['ProfilePage', 'deeplink/snapcode'],
+        # Not '@type":"ProfilePage' alone: schema.org is generic, the profile URL is
+        # not. (The snapcode, the earlier second flag, is no longer on the page.)
+        'flags': ['ProfilePage', 'www.snapchat.com/@'],
         'regex': r'^([\s\S]+)$',
         'extract_json': True,
         'transforms': [_snapchat_profile],
@@ -4194,25 +4267,6 @@ schemes = {
                 'to': 'https://{base}/api/users?filter[q]={username}',
             },
         ],
-    },
-    'Snapchat': {
-        'flags': ['__NEXT_DATA__', '"userProfile":'],
-        'regex': r'<script[^>]+id="__NEXT_DATA__"[^>]*>([\s\S]+?)</script>',
-        'extract_json': True,
-        'transforms': [
-            json.loads,
-            lambda x: x['props']['pageProps'],
-            json.dumps,
-        ],
-        'fields': {
-            'username': lambda x: x['userProfile']['userInfo'].get('username'),
-            'fullname': lambda x: x['userProfile']['userInfo'].get('displayName'),
-            'bio': lambda x: x.get('pageMetadata', {}).get('pageDescription', {}).get('value'),
-            'url': lambda x: x.get('linkPreview', {}).get('canonicalUrl'),
-            'image': lambda x: x.get('linkPreview', {}).get('twitterImage', {}).get('url'),
-            'snapcode_image': lambda x: x['userProfile']['userInfo'].get('snapcodeImageUrl'),
-            'profile_type': lambda x: x['userProfile'].get('$case'),
-        }
     },
     'Bio Site': {
         'url_hints': ('bio.site',),
@@ -6248,6 +6302,64 @@ schemes = {
             'points': lambda x: x.get('points'),
             'role': lambda x: x.get('role'),
         },
+    },
+    'BuyMeACoffee API': {
+        'url_hints': ('buymeacoffee.com',),
+        'flags': ['"project_slug"', '"profile_full_name"'],
+        'regex': r'^(\{[\s\S]+\})$',
+        'extract_json': True,
+        'transforms': [
+            json.loads,
+            lambda x: x.get('data') or {},
+            json.dumps,
+        ],
+        'fields': {
+            'uid': lambda x: x.get('fk_user_id'),
+            'username': lambda x: x.get('project_slug'),
+            'fullname': lambda x: (x.get('profile') or {}).get('profile_full_name') or x.get('project_editor_name'),
+            'bio': lambda x: x.get('project_description_small') or x.get('project_description') or None,
+            'image': lambda x: (x.get('profile') or {}).get('profile_picture_url'),
+            'country_code': lambda x: (x.get('profile') or {}).get('profile_country') or None,
+            'website': lambda x: x.get('project_website') or None,
+            'twitter_username': lambda x: x.get('project_twitter_handle') or None,
+            'follower_count': lambda x: x.get('followers_count'),
+            'posts_count': lambda x: x.get('posts_count'),
+            'created_at': lambda x: (x.get('attributes') or {}).get('created_at'),
+            'is_verified': lambda x: (x.get('profile') or {}).get('profile_is_verified'),
+        },
+    },
+    'Tweakers profile': {
+        'url_hints': ('tweakers.net',),
+        'flags': ['class="galleryHeading"', 'Profiel - Tweakers</title>'],
+        'bs': True,
+        'fields': {
+            'uid': lambda x: _search_group(r'/gallery/(\d+)/', x.select_one('.galleryHeading a.thumb')['href']),
+            'username': lambda x: x.select_one('.memberInfo h1').get_text(strip=True),
+            'fullname': lambda x: _tweakers_text(x, 'Naam'),
+            'image': lambda x: x.select_one('.galleryHeading a.thumb img')['src'],
+            'role': lambda x: x.select_one('.memberInfo p.crewLabel').get_text(strip=True),
+            'created_at': lambda x: _tweakers_registered(x, 0),
+            'updated_at': lambda x: _tweakers_registered(x, 1),
+            'birthday': lambda x: _nl_date(_tweakers_text(x, 'Geboortedatum')),
+            'location': lambda x: _tweakers_text(x, 'Woonplaats'),
+            'occupation': lambda x: _tweakers_text(x, 'Beroep'),
+            'education': lambda x: _tweakers_text(x, 'Opleiding'),
+            'website': lambda x: _tweakers_cell(x, 'Homepage').find('a')['href'],
+            'comments_count': lambda x: _tweakers_count(x, 'Aantal reacties'),
+            'posts_count': lambda x: _tweakers_count(x, 'Forumreacties'),
+            'views_count': lambda x: _tweakers_count(x, 'Profielviews'),
+            'karma': lambda x: _tweakers_count(x, 'Karma'),
+            'tweakers_karma_status': lambda x: _tweakers_text(x, 'Karmastatus'),
+            'tweakers_subscription': lambda x: _tweakers_text(x, 'Abonnement'),
+            'latest_activity_at': lambda x: _nl_date(_tweakers_text(x, 'Laatste reactie')),
+        },
+        # Without an authId cookie every page 302s to the DPG Media consent
+        # wall; any UUID passes it (a real privacygate-confirm sets one).
+        'url_mutations': [{
+            'from': r'https?://(?:www\.)?tweakers\.net/gallery/(?P<username>[^/?#]+)',
+            'to': 'https://tweakers.net/gallery/{username}/',
+            'headers': {'Cookie': 'authId=00000000-0000-4000-8000-000000000000'},
+        }],
     },
 }
 
