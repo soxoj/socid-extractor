@@ -1261,6 +1261,39 @@ def _phpbb_subsilver_member(page):
     }
 
 
+# --- Chinese profile pages -------------------------------------------------
+# These schemes read only what the server sends in the HTML: Open Graph tags,
+# <title>, meta description and the profile URL/id the page embeds. The flags
+# are platform paths or template markers; og:title and <title> exist on every
+# site and must not be the only gate.
+
+def _strip_title_suffix(value, suffix):
+    """Strip the site suffix from a page title, leaving just the display name."""
+    if not value:
+        return None
+    value = value.strip()
+    if value.endswith(suffix):
+        value = value[:-len(suffix)].strip()
+    return value or None
+
+
+def _page_title(soup):
+    return soup.title.get_text(strip=True) if soup.title else None
+
+
+def _canonical_url(soup):
+    """Profile URL from <link rel="canonical">, falling back to og:url."""
+    tag = soup.find('link', rel='canonical')
+    if tag and tag.get('href'):
+        return tag['href'].strip()
+    return _meta(soup, 'og:url')
+
+
+def _profile_id(soup, pattern):
+    """Capture the account id/handle from the canonical profile URL."""
+    return _search_group(pattern, _canonical_url(soup) or '')
+
+
 schemes = {
     # IMPORTANT: extract() returns the FIRST matching scheme.
     # More specific schemes (more/stricter flags) must come BEFORE
@@ -6730,6 +6763,105 @@ schemes = {
             'posts_count': lambda x: x.get('posts_count'),
             'role': lambda x: x.get('role'),
             'website': lambda x: x.get('website'),
+        },
+    },
+
+    # --- Chinese sites ---
+    'Gcores profile': {
+        'url_hints': ('gcores.com',),
+        'flags': ['https://www.gcores.com/users/', 'profilePage'],
+        'bs': True,
+        'fields': {
+            'username': lambda x: _profile_id(x, r'/users/(\d+)'),
+            'fullname': lambda x: _strip_title_suffix(_meta(x, 'og:title'), ' | 机核 GCORES'),
+            'image': lambda x: _meta(x, 'og:image'),
+        },
+    },
+    'iFanr profile': {
+        'url_hints': ('ifanr.com',),
+        'flags': ['https://www.ifanr.com/author/'],
+        'bs': True,
+        'fields': {
+            'username': lambda x: _profile_id(x, r'/author/([^/?#]+)'),
+            'fullname': lambda x: _strip_title_suffix(_meta(x, 'og:title'), ' profile page'),
+            'image': lambda x: _meta(x, 'og:image'),
+        },
+    },
+    'TMTPost profile': {
+        'url_hints': ('tmtpost.com',),
+        'flags': ['的个人空间-钛媒体官方网站'],
+        'bs': True,
+        'fields': {
+            'username': lambda x: _search_group(r'/login\?refer=%2Fuser%2F(\d+)', str(x)),
+            'fullname': lambda x: _strip_title_suffix(_meta(x, 'og:title'), '的个人空间-钛媒体官方网站'),
+        },
+    },
+    'PingWest profile': {
+        'url_hints': ('pingwest.com',),
+        'flags': ['https://www.pingwest.com/user/', 'data-user-id'],
+        'bs': True,
+        'fields': {
+            'username': lambda x: _profile_id(x, r'/user/(\d+)'),
+            'uid': lambda x: _search_group(r'data-user-id="(\d+)"', str(x)),
+            'fullname': lambda x: _strip_title_suffix(_meta(x, 'og:title'), '-品玩'),
+        },
+    },
+    'HuaweiCloud profile': {
+        'url_hints': ('huaweicloud.com',),
+        'flags': ['https://bbs.huaweicloud.com/community/usersnew/id_'],
+        'bs': True,
+        'fields': {
+            'username': lambda x: _profile_id(x, r'/usersnew/id_(\d+)'),
+            'fullname': lambda x: _strip_title_suffix(_page_title(x), '的博客_云社区-华为云'),
+        },
+    },
+    'Nowcoder profile': {
+        'url_hints': ('nowcoder.com',),
+        'flags': ['的比赛主页', 'coder-name'],
+        'bs': True,
+        'fields': {
+            'username': lambda x: _search_group(r'window\.curUser\.id\s*=\s*"(\d+)"', str(x)),
+            'fullname': lambda x: _strip_title_suffix(_page_title(x), '的比赛主页'),
+        },
+    },
+    'SMZDM profile': {
+        'url_hints': ('smzdm.com',),
+        'flags': ['https://zhiyou.smzdm.com/member/'],
+        'bs': True,
+        'fields': {
+            'username': lambda x: _profile_id(x, r'/member/(\d+)'),
+            'fullname': lambda x: _strip_title_suffix(_meta(x, 'og:title'), '的文章| 什么值得买'),
+        },
+    },
+    'Sohu profile': {
+        'url_hints': ('mp.sohu.com',),
+        'flags': ['的个人主页', 'https://mp.sohu.com/profile?xpt='],
+        'bs': True,
+        'fields': {
+            'uid': lambda x: _search_group(r'"authorId":(\d+)', str(x)),
+            'username': lambda x: _search_group(r'"authorHomePage":"https://mp\.sohu\.com/profile\?xpt=([^"]+)"', str(x)),
+            'fullname': lambda x: _strip_title_suffix(_page_title(x), '的个人主页'),
+        },
+    },
+    'Leiphone profile': {
+        'url_hints': ('leiphone.com',),
+        'flags': ['codeAuthor_id', 'lphAuth'],
+        'bs': True,
+        'fields': {
+            'uid': lambda x: _search_group(r'var author_id\s*=\s*"(\d+)"', str(x)),
+            'username': lambda x: _search_group(r'var codeAuthor_id\s*=\s*"([^"]+)"', str(x)),
+            'fullname': lambda x: _strip_title_suffix(_page_title(x), ' | 雷峰网'),
+            'bio': lambda x: _meta(x, 'description', tag_attr='name'),
+        },
+    },
+    'Wallstreetcn profile': {
+        'url_hints': ('wallstreetcn.com',),
+        'flags': ['https://wallstreetcn.com/authors/'],
+        'bs': True,
+        'fields': {
+            'username': lambda x: _profile_id(x, r'/authors/(\d+)'),
+            'fullname': lambda x: _strip_title_suffix(_meta(x, 'og:title'), '的主页 - 华尔街见闻'),
+            'bio': lambda x: _meta(x, 'og:description') or _meta(x, 'description', tag_attr='name'),
         },
     },
 }

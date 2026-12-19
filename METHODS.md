@@ -282,5 +282,15 @@
 277 | Flarum user | [flarum_user](https://github.com/soxoj/socid-extractor/search?q=test_flarum_user) |  |
 278 | Discuz! space | [discuz_space](https://github.com/soxoj/socid-extractor/search?q=test_discuz_space) | requests from GitHub Actions CI servers are blocked |
 279 | phpBB (subsilver2) | [phpbb_subsilver2](https://github.com/soxoj/socid-extractor/search?q=test_phpbb_subsilver2) |  |
+280 | Gcores profile | [gcores](https://github.com/soxoj/socid-extractor/search?q=test_gcores) |  |
+281 | iFanr profile | [ifanr](https://github.com/soxoj/socid-extractor/search?q=test_ifanr) |  |
+282 | TMTPost profile | [tmtpost](https://github.com/soxoj/socid-extractor/search?q=test_tmtpost) |  |
+283 | PingWest profile | [pingwest](https://github.com/soxoj/socid-extractor/search?q=test_pingwest) |  |
+284 | HuaweiCloud profile | [huaweicloud](https://github.com/soxoj/socid-extractor/search?q=test_huaweicloud) |  |
+285 | Nowcoder profile | [nowcoder](https://github.com/soxoj/socid-extractor/search?q=test_nowcoder) |  |
+286 | SMZDM profile | [smzdm](https://github.com/soxoj/socid-extractor/search?q=test_smzdm) |  |
+287 | Sohu profile | [sohu](https://github.com/soxoj/socid-extractor/search?q=test_sohu) |  |
+288 | Leiphone profile | [leiphone](https://github.com/soxoj/socid-extractor/search?q=test_leiphone) |  |
+289 | Wallstreetcn profile | [wallstreetcn](https://github.com/soxoj/socid-extractor/search?q=test_wallstreetcn) |  |
 
-The table has been updated at 2026-12-21 20:11:59.102102 UTC
+The table has been updated at 2026-12-22 01:57:52.634231 UTC
