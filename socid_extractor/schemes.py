@@ -1218,6 +1218,40 @@ def _discuz_space(page):
     }
 
 
+def _phpbb_subsilver_member(page):
+    """phpBB 3 member list in the subsilver2 theme (and themes built on it),
+    filtered by name: rows are <tr class="row1|row2"> with fixed columns
+    #, username, joined, posts, rank (image), PM, e-mail, website. Exactly one
+    row naming a member is the member asked for; anything else yields nothing."""
+    member_link = r'<a href="[^"]*memberlist\.php\?mode=viewprofile(?:&amp;|&)u=(\d+)[^"]*"[^>]*>([^<]+)</a>'
+    # the column headers sort the member list (sk=c: by join date); a search
+    # result page also has row1/row2 rows, with other columns
+    if not re.search(r'memberlist\.php\?[^"]*sk=c', page):
+        return {}
+    rows = [r for r in re.findall(r'<tr class="row[12]">([\s\S]*?)</tr>', page) if re.search(member_link, r)]
+    if len(rows) != 1:
+        return {}
+    cells = re.findall(r'<td[^>]*>([\s\S]*?)</td>', rows[0])
+    if len(cells) < 5:
+        return {}
+    member = re.search(member_link, cells[1])
+    if not member:
+        return {}
+
+    def text(fragment):
+        return ' '.join(html.unescape(re.sub(r'<[^>]+>', '', fragment)).split()) or None
+
+    posts = text(cells[3])
+    return {
+        'uid': member.group(1),
+        'username': html.unescape(member.group(2)).strip(),
+        'created_at': text(cells[2]),
+        'posts_count': re.sub(r'\D', '', posts) if posts and re.fullmatch(r'[\d.,\s]+', posts) else None,
+        'role': _search_group(r'<img[^>]*\balt="([^"]+)"', cells[4]) or text(cells[4]),
+        'website': _search_group(r'<a href="(https?://[^"]+)"', cells[-1]),
+    }
+
+
 schemes = {
     # IMPORTANT: extract() returns the FIRST matching scheme.
     # More specific schemes (more/stricter flags) must come BEFORE
@@ -6671,6 +6705,24 @@ schemes = {
             'groups': lambda x: x.get('groups'),
             'created_at': lambda x: x.get('created_at'),
             'latest_activity_at': lambda x: x.get('latest_activity_at'),
+        },
+    },
+    'phpBB (subsilver2)': {
+        'url_hints': ('memberlist.php',),
+        'flags': ['memberlist.php?mode=viewprofile', '<tr class="row', 'ucp.php'],
+        'regex': r'^([\s\S]+)$',
+        'extract_json': True,
+        'transforms': [
+            _phpbb_subsilver_member,
+            json.dumps,
+        ],
+        'fields': {
+            'uid': lambda x: x.get('uid'),
+            'username': lambda x: x.get('username'),
+            'created_at': lambda x: x.get('created_at'),
+            'posts_count': lambda x: x.get('posts_count'),
+            'role': lambda x: x.get('role'),
+            'website': lambda x: x.get('website'),
         },
     },
 }

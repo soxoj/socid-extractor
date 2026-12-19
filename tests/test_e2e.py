@@ -2180,3 +2180,12 @@ def test_discuz_space():
     assert info.get('username') == 'zxw'
     assert info.get('created_at') == '2011-11-18 20:44'
     assert '管理员' in info.get('groups')
+
+
+def test_phpbb_subsilver2():
+    """phpBB (subsilver2)"""
+    info = extract(parse('http://www.reichmann.it/foren/memberlist.php?username=Bionic')[0])
+
+    assert info.get('uid') == '7'
+    assert info.get('username') == 'Bionic'
+    assert info.get('role') == 'Site Admin'
