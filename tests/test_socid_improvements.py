@@ -3139,3 +3139,31 @@ def test_phpbb_subsilver2_memberlist():
     assert info['role'] == 'Site Admin'
     assert info['website'] == 'http://www.photo-reichmann.de'
     assert extract(header.replace('sk=c', 'sk=a') + row) == {}
+
+
+def test_scheme_names_are_unique():
+    """No two schemes may share a name.
+
+    **Check:** `schemes` is a dict literal, so a repeated key silently replaces
+    the earlier entry and the scheme above it stops existing. That is how the
+    ld+json Snapchat scheme died behind a stale __NEXT_DATA__ copy of itself:
+    the file had 273 entries and the dict 272, and nothing failed until the
+    live page changed shape (#338). The runtime dict cannot show this -- the duplicate
+    is already gone from it -- so the source is parsed instead.
+    """
+    import ast
+    from collections import Counter
+    from pathlib import Path
+
+    source = (Path(__file__).parent.parent / 'socid_extractor' / 'schemes.py').read_text()
+    for node in ast.walk(ast.parse(source)):
+        if (
+            isinstance(node, ast.Assign)
+            and getattr(node.targets[0], 'id', '') == 'schemes'
+            and isinstance(node.value, ast.Dict)
+        ):
+            names = [k.value for k in node.value.keys if isinstance(k, ast.Constant)]
+            duplicates = [name for name, count in Counter(names).items() if count > 1]
+            assert not duplicates, f'duplicate scheme names: {duplicates}'
+            return
+    raise AssertionError('the schemes dict literal was not found in schemes.py')
