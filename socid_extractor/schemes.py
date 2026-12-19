@@ -1115,6 +1115,48 @@ _PATREON_FIELDS = {
 }
 
 
+def _discuz_space(page):
+    """Read a Discuz! member space (home.php?mod=space&username=<name>). Labels
+    are in the board's language (mostly Chinese), so values are found by
+    markup: the member's id is on the send-PM / add-friend links (the markers
+    maigret's engine checks), the counters are links to the member's friends,
+    replies and threads, and the dates are the YYYY-M-D values of the
+    activity list (#pbbs: registered, last visit, ...), in template order.
+    A page whose links name several members is not one member's space."""
+    uids = set(re.findall(r'id="a_(?:sendpm|friend_li)_(\d+)"', page))
+    uids |= set(re.findall(r'\(UID: (\d+)\)', page))
+    if len(uids) != 1:
+        return {}
+    uid = uids.pop()
+
+    def text(fragment):
+        return html.unescape(re.sub(r'<[^>]+>', '', fragment or '')).strip() or None
+
+    def count(kind):
+        link = _search_group(r'mod=space&(?:amp;)?uid=' + uid + r'&(?:amp;)?do=' + kind + r'[^"]*"[^>]*>([^<]*)</a>', page)
+        return _search_group(r'(\d+)\s*$', link.strip()) if link else None
+
+    username = (text(_search_group(r'<h2 class="mbn">\s*([^<]+?)\s*<span class="xw0">\(UID', page))
+                or text(_search_group(r'<h2 class="mt">([\s\S]*?)</h2>', page))
+                or text(_search_group(r'id="profile_content"[\s\S]*?<h2[^>]*>([\s\S]*?)</h2>', page)))
+    # UCenter serves avatar.php?uid=<id>; some boards link the stored file instead
+    avatar = _search_group(r'<img src="([^"]*(?:avatar\.php\?uid=' + uid + r'&[^"]*|/avatar/[^"]+))"', page)
+    activity = _search_group(r'<ul id="pbbs"[^>]*>([\s\S]*?)</ul>', page) or ''
+    dates = re.findall(r'</em>\s*(\d{4}-\d{1,2}-\d{1,2}(?: \d{1,2}:\d{2})?)', activity)
+    groups = [text(g) for g in re.findall(r'ac=usergroup&(?:amp;)?gid=\d+"[^>]*>([\s\S]*?)</a>', page)]
+    return {
+        'uid': uid,
+        'username': username,
+        'image': avatar if avatar and 'noavatar' not in avatar else None,
+        'friends_count': count(r'friend'),
+        'replies_count': count(r'thread&(?:amp;)?view=me&(?:amp;)?type=reply'),
+        'topics_count': count(r'thread&(?:amp;)?view=me&(?:amp;)?type=thread'),
+        'groups': list(dict.fromkeys(g for g in groups if g)),
+        'created_at': dates[0] if dates else None,
+        'latest_activity_at': dates[1] if len(dates) > 1 else None,
+    }
+
+
 schemes = {
     # IMPORTANT: extract() returns the FIRST matching scheme.
     # More specific schemes (more/stricter flags) must come BEFORE
@@ -6540,6 +6582,30 @@ schemes = {
             'following_count': lambda x: x.get('followingCount'),
             'views_count': lambda x: x.get('profileViewsCount'),
             'groups': lambda x: x.get('groups'),
+        },
+    },
+    # phpBB has no public API either. One scheme reads the three pages a board
+    # answers about a member: the member list filtered by name, the author
+    # search, and the profile itself.
+    'Discuz! space': {
+        'url_hints': ('mod=space',),
+        'flags': ['mod=space&', 'mod=spacecp&', 'id="a_sendpm_'],
+        'regex': r'^([\s\S]+)$',
+        'extract_json': True,
+        'transforms': [
+            _discuz_space,
+            json.dumps,
+        ],
+        'fields': {
+            'uid': lambda x: x.get('uid'),
+            'username': lambda x: x.get('username'),
+            'image': lambda x: x.get('image'),
+            'friends_count': lambda x: x.get('friends_count'),
+            'replies_count': lambda x: x.get('replies_count'),
+            'topics_count': lambda x: x.get('topics_count'),
+            'groups': lambda x: x.get('groups'),
+            'created_at': lambda x: x.get('created_at'),
+            'latest_activity_at': lambda x: x.get('latest_activity_at'),
         },
     },
 }

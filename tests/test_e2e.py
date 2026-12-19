@@ -2170,3 +2170,13 @@ def test_flarum_user():
     assert info.get('created_at') == '2022-09-21T14:40:39+00:00'
     assert 'Admin' in info.get('groups')
     assert int(info.get('posts_count')) > 1000
+
+
+def test_discuz_space():
+    """Discuz! space"""
+    info = extract(parse('https://www.emc.wiki/home.php?mod=space&username=zxw')[0])
+
+    assert info.get('uid') == '1'
+    assert info.get('username') == 'zxw'
+    assert info.get('created_at') == '2011-11-18 20:44'
+    assert '管理员' in info.get('groups')
