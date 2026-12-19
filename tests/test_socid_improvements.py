@@ -6,7 +6,7 @@ Each test documents *what* is verified (see docstrings on test functions and ass
 """
 import json
 
-from socid_extractor.main import extract
+from socid_extractor.main import extract, mutate_url
 from socid_extractor.postprocessor import Gravatar, StripInvalidGravatarUrls
 from socid_extractor.schemes import schemes
 from socid_extractor.utils import (
@@ -2863,3 +2863,32 @@ def test_github_api_authorized_own_account_response():
     assert public.get('uid') == '583231'
     # the private tail must not cost us a single public field
     assert authorized == public
+
+
+def test_buymeacoffee_api_fixture():
+    """The creator API: identity from data.profile, slug as username, empty strings dropped."""
+    page = json.dumps({'data': {
+        'fk_user_id': 15104, 'project_slug': 'johndoe', 'project_editor_name': 'John Doe',
+        'profile': {'profile_full_name': 'John Doe', 'profile_country': 'GB', 'profile_is_verified': False,
+                    'profile_picture_url': 'https://cdn.buymeacoffee.com/uploads/profile_pictures/a.png'},
+        'attributes': {'created_at': '2023-09-13T10:06:12.000000Z'},
+        'project_description_small': 'Designer', 'project_website': '', 'project_twitter_handle': None,
+        'followers_count': '5', 'posts_count': 0,
+    }})
+    info = extract(page)
+    assert info['_extractor'] == 'BuyMeACoffee API'
+    assert info['uid'] == '15104'
+    assert info['username'] == 'johndoe'
+    assert info['fullname'] == 'John Doe'
+    assert info['country_code'] == 'GB'
+    assert info['follower_count'] == '5'
+    assert info['created_at'] == '2023-09-13T10:06:12.000000Z'
+    assert 'website' not in info and 'twitter_username' not in info
+
+
+def test_buymeacoffee_and_medium_mutations():
+    """Profile URLs are sent to the endpoints that are not behind a challenge."""
+    assert mutate_url('https://buymeacoffee.com/johndoe')[0][0] == 'https://app.buymeacoffee.com/api/creators/slug/johndoe'
+    assert mutate_url('https://medium.com/@lys1n')[0][0] == 'https://medium.com/feed/@lys1n'
+    # the feed URL itself is not mutated again
+    assert not [u for u, _ in mutate_url('https://medium.com/feed/@lys1n') if u.startswith('https://medium.com/feed/')]
