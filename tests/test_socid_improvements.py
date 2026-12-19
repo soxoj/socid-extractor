@@ -2892,3 +2892,29 @@ def test_buymeacoffee_and_medium_mutations():
     assert mutate_url('https://medium.com/@lys1n')[0][0] == 'https://medium.com/feed/@lys1n'
     # the feed URL itself is not mutated again
     assert not [u for u, _ in mutate_url('https://medium.com/feed/@lys1n') if u.startswith('https://medium.com/feed/')]
+
+
+def test_tweakers_profile_fixture():
+    """Ranking prefixes and Dutch thousands separators are stripped; a profile
+    that was never edited has no updated_at; empty personal fields are left out."""
+    page = '''<title>Jan - Profiel - Tweakers</title>
+    <div class="galleryHeading"><a href="https://tweakers.net/gallery/4242/" class="thumb community">
+    <img src="https://tweakers.net/i/x/u/4242/a.png"></a>
+    <div class="memberInfo"><h1>Jan </h1>
+    <p class="registered">Geregistreerd op 3 maart 2010. </p></div></div>
+    <table class="galleryInnerTable">
+    <tr><td class="title">Woonplaats</td><td>Utrecht</td></tr>
+    <tr><td class="title">Aantal reacties</td><td> <span class="ranking">#817</span>
+      <a href="#">2.585</a> (0,32 per dag) </td></tr>
+    <tr><td class="title">Laatste reactie</td><td>1 januari 2026 09:05</td></tr>
+    </table>'''
+    info = extract(page)
+    assert info['_extractor'] == 'Tweakers profile'
+    assert info['uid'] == '4242'
+    assert info['username'] == 'Jan'
+    assert info['created_at'] == '2010-03-03'
+    assert 'updated_at' not in info
+    assert 'fullname' not in info
+    assert info['location'] == 'Utrecht'
+    assert info['comments_count'] == '2585'
+    assert info['latest_activity_at'] == '2026-01-01 09:05'

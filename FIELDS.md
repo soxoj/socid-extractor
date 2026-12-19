@@ -129,6 +129,8 @@ substack_follower_range  # Substack's own coarse band, which it reports
 bestseller_tier       # Substack, the paid-subscriber floor behind the badge
 bunq_invite_username  # bunq's own invite handle, either generated
                       # (FirstnameColourAnimal12) or initials + surname
+tweakers_karma_status # Tweakers, the rank its karma earns ("Karmastatus")
+tweakers_subscription # Tweakers, the paid plan shown on the profile ("Abonnement")
 
 # Wrong -- should use standard names:
 xvideos_user_id       # -> uid
