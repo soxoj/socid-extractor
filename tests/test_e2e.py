@@ -2137,3 +2137,12 @@ def test_smf_profile():
     assert 'https://www.github.com/ManuDevil' in info.get('links')
     assert info.get('created_at') == '08 Mars 2007 à 20:46:52'
     assert int(info.get('posts_count')) > 6000
+
+
+def test_invision_find_member():
+    """Invision findMember API"""
+    info = extract(parse('https://www.escaped.net/index.php?app=core&module=system&controller=ajax&do=findMember&input=Maureduh')[0])
+
+    assert info.get('uid') == '1298'
+    assert info.get('username') == 'Maureduh'
+    assert info.get('role') == 'Members'

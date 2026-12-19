@@ -2964,3 +2964,32 @@ def test_smf_profile_fixture():
     assert info['posts_count'] == '1726'
     assert 'created_at' not in info
     assert 'latest_activity_at' not in info
+
+
+def test_invision_find_member_fixture():
+    """findMember lists every name containing the query; the queried member is
+    the one contained in all others. Ids may be numbers; letter avatars and the
+    default photo are not pictures of the member."""
+    body = json.dumps(separators=(',', ':'), obj=[
+        {"id": 1374, "value": "Max", "name": "Max", "extra": "<span style='color:red'>Admins</span>",
+         "photo": "https://f.example/uploads/max.jpg"},
+        {"id": 4095, "value": "BigMaxim", "name": "BigMaxim", "extra": "Members",
+         "photo": "data:image/svg+xml,%3Csvg%3E"},
+    ])
+    info = extract(body)
+    assert info['_extractor'] == 'Invision findMember API'
+    assert info['uid'] == '1374'
+    assert info['username'] == 'Max'
+    assert info['role'] == 'Admins'
+    assert info['image'] == 'https://f.example/uploads/max.jpg'
+
+    other = json.loads(body)[1:]
+    other[0]['photo'] = 'https://f.example/static/resources/core_abc_default_photo.png'
+    info = extract(json.dumps(separators=(',', ':'), obj=other))
+    assert info['username'] == 'BigMaxim'
+    assert 'image' not in info
+
+    # no name is contained in all the others: nobody is picked
+    assert 'username' not in extract(json.dumps(separators=(',', ':'), obj=[
+        {"id": 1, "value": "anna", "name": "anna", "extra": "", "photo": ""},
+        {"id": 2, "value": "bob", "name": "bob", "extra": "", "photo": ""}]))

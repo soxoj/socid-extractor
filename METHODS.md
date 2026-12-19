@@ -277,5 +277,6 @@
 272 | BuyMeACoffee API | [buymeacoffee](https://github.com/soxoj/socid-extractor/search?q=test_buymeacoffee) |  |
 273 | Tweakers profile | [tweakers](https://github.com/soxoj/socid-extractor/search?q=test_tweakers) | anti-bot / captcha / rate limiting from the site |
 274 | SMF profile | [smf_profile](https://github.com/soxoj/socid-extractor/search?q=test_smf_profile) |  |
+275 | Invision findMember API | [invision_find_member](https://github.com/soxoj/socid-extractor/search?q=test_invision_find_member) |  |
 
-The table has been updated at 2026-12-19 10:59:16.143643 UTC
+The table has been updated at 2026-12-19 11:01:44.627418 UTC
