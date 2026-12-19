@@ -5,6 +5,7 @@ import pytest
 
 from socid_extractor.activation import get_twitter_headers
 from socid_extractor.main import parse, extract, mutate_url, HEADERS
+from socid_extractor.schemes import BOT_USER_AGENT
 
 
 def test_lemmy_api():
@@ -115,6 +116,7 @@ def test_instagram_api():
     assert 'image' in info
 
 
+@pytest.mark.rate_limited  # Cloudflare challenges non-browser clients on every profile page
 def test_medium():
     info = extract(parse('https://medium.com/@lys1n', timeout=10)[0])
 
@@ -125,6 +127,17 @@ def test_medium():
     assert info.get('is_suspended') == 'False'
     assert 'follower_count' in info
     assert 'following_count' in info
+
+
+def test_medium_rss():
+    """Medium RSS"""
+    url, headers = mutate_url('https://medium.com/@lys1n')[0]
+    info = extract(parse(url, headers=headers)[0])
+
+    assert info.get('_extractor') == 'Medium RSS'
+    assert info.get('username') == 'lys1n'
+    assert info.get('fullname') == 'Марк Лясин'
+    assert 'medium.com' in info.get('image', '')
 
 
 def test_odnoklassniki():
@@ -1464,7 +1477,8 @@ def test_duolingo_api():
 
 def test_chess_com_api_e2e():
     """Chess.com API"""
-    info = extract(parse('https://api.chess.com/pub/player/john')[0])
+    # Cloudflare challenges a browser User-Agent sent by a non-browser client
+    info = extract(parse('https://api.chess.com/pub/player/john', headers={'User-Agent': BOT_USER_AGENT})[0])
 
     assert info.get('chess_user_id') == '95037716'
     assert info.get('username') == 'john'
@@ -1604,12 +1618,19 @@ def test_spatial_e2e():
 
 
 def test_buymeacoffee():
-    """BuyMeACoffee"""
-    info = extract(parse('https://buymeacoffee.com/johndoe')[0])
+    """BuyMeACoffee API"""
+    # the profile page is behind a Cloudflare challenge; the mutation goes to the app API
+    url, headers = mutate_url('https://buymeacoffee.com/johndoe')[0]
+    info = extract(parse(url, headers=headers)[0])
 
-    assert info.get("fullname") == "John Doe"
-    assert info.get("bio") == "Designer &amp; Art Director, Growing brands.Welcome to my BMC page. If you like my content, please consider buying me a coffee. Thank you for your support!"
-    assert "15211" in info.get("image") or "cdn.buymeacoffee.com" in info.get("image")
+    assert info.get('_extractor') == 'BuyMeACoffee API'
+    assert info.get('uid') == '15104'
+    assert info.get('username') == 'johndoe'
+    assert info.get('fullname') == 'John Doe'
+    assert info.get('bio', '').startswith('Designer & Art Director, Growing brands.')
+    assert 'cdn.buymeacoffee.com' in info.get('image')
+    assert info.get('country_code') == 'GB'
+    assert info.get('created_at') == '2023-09-13T10:06:12.000000Z'
 
 
 @pytest.mark.github_failed
@@ -1677,7 +1698,8 @@ def test_instagram_graphql_bio_links_and_tagged_usernames():
 
 def test_snapchat():
     """Snapchat"""
-    info = extract(parse('https://www.snapchat.com/@teamsnapchat')[0])
+    # a browser User-Agent from a non-browser client gets a bare 403
+    info = extract(parse('https://www.snapchat.com/@teamsnapchat', headers={'User-Agent': BOT_USER_AGENT})[0])
 
     # Only the ld+json fields are asserted. Snapchat withholds the meta tags from
     # some clients -- CI gets a page with no description and no og:image, while
@@ -1687,8 +1709,6 @@ def test_snapchat():
     assert info.get('username') == 'teamsnapchat'
     assert info.get('fullname') == 'Team Snapchat'
     assert info.get('url') == 'https://www.snapchat.com/@teamsnapchat'
-    assert 'deeplink/snapcode' in info.get('snapcode_image', '')
-    assert 'username=teamsnapchat' in info.get('snapcode_image', '')
 
 
 def test_bio_site():
@@ -1935,11 +1955,16 @@ def test_phpbb():
 def test_phpbb_author_search():
     """phpBB"""
     # the other shape maigret stores: the member's posts, each headed by the
-    # profile link. The search carries no counters, so only the identity is checked.
+    # profile link. Besides the identity it shows the latest posts and the hit count.
     info = extract(parse('https://forum.openoffice.org/en/forum/search.php?author=alex')[0])
 
     assert info.get('uid') == '1743'
     assert info.get('username') == 'alex'
+    assert info.get('last_posts_count') == '5'
+    assert info.get('posts_count') == '5'
+    assert info.get('latest_activity_at') == 'Wed Jan 28, 2009 11:39 pm'
+    assert 'Writer' in info.get('forums')
+    assert '[Solved] Hide footnotes automatically' in info.get('topics')
 
 
 def test_gitea_forgejo():
@@ -2004,6 +2029,11 @@ def test_vanilla():
     assert info.get('image', '').startswith('https://forums.beamdog.com/uploads/')
 
 
+# Some GitHub runners get a page without the profile (five failures on
+# 19.12.2026 across three Python versions, each after three reruns), while
+# the same request from our own machine succeeds every time. test_vanilla
+# still covers the scheme in CI.
+@pytest.mark.github_failed
 def test_vanilla_about_panel():
     """Vanilla"""
     # a board that leaves Vanilla's About panel in place. Its labels are the
@@ -2021,8 +2051,9 @@ def test_vanilla_about_panel():
 def test_mediawiki_api():
     """MediaWiki API"""
     # the /w/ candidate is the one Wikipedia answers; the root one 404s
-    url = [u for u, _ in mutate_url('https://en.wikipedia.org/wiki/User:Jimbo_Wales') if '/w/api.php' in u][0]
-    info = extract(parse(url)[0])
+    # the mutation carries the descriptive User-Agent Wikimedia's policy asks for
+    url, headers = [m for m in mutate_url('https://en.wikipedia.org/wiki/User:Jimbo_Wales') if '/w/api.php' in m[0]][0]
+    info = extract(parse(url, headers=headers)[0])
 
     assert info.get('uid') == '24'
     assert info.get('username') == 'Jimbo Wales'
@@ -2051,6 +2082,7 @@ def _bunq_me_profile(username):
     return resp.text, resp.status_code
 
 
+@pytest.mark.rate_limited  # the API now answers 484 with a reCAPTCHA v3 challenge
 def test_bunq_me_api():
     """bunq.me API"""
     import re
@@ -2075,3 +2107,66 @@ def test_bunq_me_api():
     body, status = _bunq_me_profile('noonewouldeverusethis7')
     assert status == 404
     assert extract(body) == {}
+
+
+@pytest.mark.rate_limited  # Tweakers answers datacenter IPs (CI runners) with 429s
+def test_tweakers():
+    """Tweakers profile"""
+    url, add_headers = mutate_url('https://tweakers.net/gallery/femme')[0]
+    info = extract(parse(url, headers=add_headers)[0])
+
+    assert info.get('uid') == '1'
+    assert info.get('username') == 'Femme'
+    assert info.get('fullname') == 'Femme Taken'
+    assert info.get('created_at') == '1999-06-11'
+    assert info.get('birthday') == '1979-08-17'
+    assert info.get('location') == 'Bronckhorst'
+    assert info.get('website') == 'https://loqio.nl'
+    assert '/u/1/' in info.get('image')
+    assert int(info.get('karma')) > 400000
+    assert int(info.get('posts_count')) > 20000
+
+
+def test_smf_profile():
+    """SMF profile"""
+    info = extract(parse('https://forum.crazy-orc.org/index.php?action=profile;user=ManuDevil')[0])
+
+    assert info.get('uid') == '1'
+    assert info.get('username') == 'ManuDevil'
+    assert info.get('website') == 'https://www.manudevil.com'
+    assert 'https://www.github.com/ManuDevil' in info.get('links')
+    assert info.get('created_at') == '08 Mars 2007 à 20:46:52'
+    assert int(info.get('posts_count')) > 6000
+
+
+def test_invision_find_member():
+    """Invision findMember API"""
+    info = extract(parse('https://www.escaped.net/index.php?app=core&module=system&controller=ajax&do=findMember&input=Maureduh')[0])
+
+    assert info.get('uid') == '1298'
+    assert info.get('username') == 'Maureduh'
+    assert info.get('role') == 'Members'
+
+
+# Some GitHub runners cannot reach the board (a failed assertion on #332 and
+# a connect timeout on #333 on 19.12.2026, each after three reruns), while our
+# own machine gets the answer in 0.2 s every time. The fixture test in
+# test_socid_improvements.py covers the scheme in CI.
+@pytest.mark.github_failed
+def test_mybb_get_users():
+    """MyBB get_users API"""
+    info = extract(parse('https://alfa-power.de/xmlhttp.php?action=get_users&query=admin')[0])
+
+    assert info.get('uid') == '1'
+    assert info.get('username') == 'admin'
+
+
+def test_flarum_user():
+    """Flarum user"""
+    info = extract(parse('https://forum.id-extras.com/u/Ariel')[0])
+
+    assert info.get('uid') == '270'
+    assert info.get('username') == 'Ariel'
+    assert info.get('created_at') == '2022-09-21T14:40:39+00:00'
+    assert 'Admin' in info.get('groups')
+    assert int(info.get('posts_count')) > 1000
