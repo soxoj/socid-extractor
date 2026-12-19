@@ -398,7 +398,8 @@ def _xenforo_profile(page):
         match = re.search(pattern, page)
         return match.group(1) if match else None
 
-    member = re.search(r'og:url"\s+content="[^"]*/members/([^/"]+)\.(\d+)/', page)
+    # boards without URL rewriting link index.php?members/<name>.<id>/
+    member = re.search(r'og:url"\s+content="[^"]*[/?]members/([^/"]+)\.(\d+)/', page)
     if member:
         uid, username = member.group(2), unquote(member.group(1))
     elif 'memberHeader' in page:
@@ -410,15 +411,32 @@ def _xenforo_profile(page):
     def digits(value):
         return re.sub(r'[^0-9]', '', value) or None if value else None
 
-    times = re.findall(r'<time[^>]*datetime="([^"]+)"', page)
+    # og:url carries the URL slug, which XenForo lower-cases and strips of
+    # punctuation; the member header shows the name as the member wrote it
+    shown = find(r'class="memberHeader-name"[\s\S]*?class="username[^"]*"[^>]*>([\s\S]*?)</span>\s*(?:</span>|<)')
+    shown = html.unescape(re.sub(r'<[^>]+>', '', shown)).strip() if shown else None
+    if shown:
+        username = shown
+
+    # XenForo 2 renders "Last seen" in <dd dir="auto"> and "Joined" in a plain
+    # <dd>, in whichever order the theme puts them; XenForo 1 has neither.
+    joined = find(r'<dd>\s*<time[^>]*datetime="([^"]+)"')
+    seen = find(r'<dd dir="auto">\s*<time[^>]*datetime="([^"]+)"')
+    if not joined and not seen:
+        times = re.findall(r'<time[^>]*datetime="([^"]+)"', page)
+        joined, seen = (times + [None, None])[:2]
+    image = find(r'<img[^>]+src="([^"]*/avatars/[^"]+)"')
+    base = find(r'og:url"\s+content="(https?://[^/"]+)')
+    if image and image.startswith('/') and not image.startswith('//') and base:
+        image = base + image
     return json.dumps({
         'uid': uid,
         'username': username,
-        'image': find(r'<img[^>]+src="([^"]*/avatars/[^"]+)"'),
-        'created_at': times[0] if times else None,
-        'latest_activity_at': times[1] if len(times) > 1 else None,
+        'image': image,
+        'created_at': joined,
+        'latest_activity_at': seen,
         # counters come out of the page grouped, as "9,193"
-        'posts_count': digits(find(r'search/member\?user_id=\d+"[^>]*>\s*([\d,.\s]+?)\s*<')),
+        'posts_count': digits(find(r'search/member(?:\?|&amp;|&)user_id=\d+"[^>]*>\s*([\d,.\s]+?)\s*<')),
         'xenforo_points': digits(find(r'/trophies"[^>]*>\s*([\d,.\s]+?)\s*<')),
     })
 
@@ -6239,7 +6257,7 @@ schemes = {
     # XenForo has no public API — everything comes off the member page, and one
     # scheme covers every instance of it.
     'XenForo': {
-        'flags': ['data-user-id="', '/members/'],
+        'flags': ['data-user-id="', 'members/'],
         'regex': r'^([\s\S]+)$',
         'extract_json': True,
         'transforms': [_xenforo_profile],

@@ -3030,3 +3030,23 @@ def test_flarum_user_fixture():
     page = ('<script id="flarum-json-payload" type="application/json">'
             + json.dumps(doc, separators=(',', ':')) + '</script>"type":"users"')
     assert extract(page).get('_extractor') != 'Flarum user'
+
+
+def test_xenforo_unrewritten_urls_and_date_order():
+    """A board without URL rewriting links index.php?members/<name>.<id>/ and
+    index.php?search/member&user_id=; a theme may put "Last seen" (<dd dir="auto">)
+    before "Joined" (plain <dd>); a relative avatar is made absolute."""
+    page = '''<html id="XF"><meta property="og:url" content="https://f.example/index.php?members/jan.42/" />
+    <img src="/data/avatars/l/0/42.jpg?1" class="avatar-u42-l">
+    <span class="username" data-user-id="42">Jan</span>
+    <dl><dt>Last seen</dt><dd dir="auto"><time class="u-dt" datetime="2026-10-11T18:51:58+0100">x</time></dd></dl>
+    <dl><dt>Joined</dt><dd><time class="u-dt" datetime="2020-12-11T01:43:17+0000">y</time></dd></dl>
+    <dl><dt>Messages</dt><dd><a href="/index.php?search/member&amp;user_id=42"> 1,172 </a></dd></dl>'''
+    info = extract(page)
+    assert info['_extractor'] == 'XenForo'
+    assert info['uid'] == '42'
+    assert info['username'] == 'jan'
+    assert info['created_at'] == '2020-12-11T01:43:17+0000'
+    assert info['latest_activity_at'] == '2026-10-11T18:51:58+0100'
+    assert info['posts_count'] == '1172'
+    assert info['image'] == 'https://f.example/data/avatars/l/0/42.jpg?1'
