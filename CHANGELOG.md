@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 * Allow `python-dateutil` 4.x.
+* Fix `--cookie-jar` dropping cookies when a domain has cookies for more than one path.
 
 ## [0.1.2] - 2026-11-20
 **Highlights:**
