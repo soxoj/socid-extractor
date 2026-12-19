@@ -2024,6 +2024,11 @@ def test_vanilla():
     assert info.get('image', '').startswith('https://forums.beamdog.com/uploads/')
 
 
+# Some GitHub runners get a page without the profile (five failures on
+# 19.12.2026 across three Python versions, each after three reruns), while
+# the same request from our own machine succeeds every time. test_vanilla
+# still covers the scheme in CI.
+@pytest.mark.github_failed
 def test_vanilla_about_panel():
     """Vanilla"""
     # a board that leaves Vanilla's About panel in place. Its labels are the
