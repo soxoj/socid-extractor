@@ -2148,6 +2148,11 @@ def test_invision_find_member():
     assert info.get('role') == 'Members'
 
 
+# Some GitHub runners cannot reach the board (a failed assertion on #332 and
+# a connect timeout on #333 on 19.12.2026, each after three reruns), while our
+# own machine gets the answer in 0.2 s every time. The fixture test in
+# test_socid_improvements.py covers the scheme in CI.
+@pytest.mark.github_failed
 def test_mybb_get_users():
     """MyBB get_users API"""
     info = extract(parse('https://alfa-power.de/xmlhttp.php?action=get_users&query=admin')[0])

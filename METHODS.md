@@ -278,7 +278,7 @@
 273 | Tweakers profile | [tweakers](https://github.com/soxoj/socid-extractor/search?q=test_tweakers) | anti-bot / captcha / rate limiting from the site |
 274 | SMF profile | [smf_profile](https://github.com/soxoj/socid-extractor/search?q=test_smf_profile) |  |
 275 | Invision findMember API | [invision_find_member](https://github.com/soxoj/socid-extractor/search?q=test_invision_find_member) |  |
-276 | MyBB get_users API | [mybb_get_users](https://github.com/soxoj/socid-extractor/search?q=test_mybb_get_users) |  |
+276 | MyBB get_users API | [mybb_get_users](https://github.com/soxoj/socid-extractor/search?q=test_mybb_get_users) | requests from GitHub Actions CI servers are blocked |
 277 | Flarum user | [flarum_user](https://github.com/soxoj/socid-extractor/search?q=test_flarum_user) |  |
 
-The table has been updated at 2026-12-19 11:09:07.708104 UTC
+The table has been updated at 2026-12-19 11:34:00.805644 UTC
