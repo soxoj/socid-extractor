@@ -454,6 +454,58 @@ def _phpbb_search_activity(page, posts):
     }
 
 
+def _smf_blocks(soup):
+    """SMF profile summary: #detailedinfo holds <dl> blocks of localised
+    <dt>label</dt><dd>value</dd> pairs, so values are told apart by shape and
+    place, never by label. The posts row reads "1,726 (0.3 per day)"; the
+    last block ("noborder") starts with the registration date, then the
+    member's local time, and ends with the last visit unless they hide it."""
+    info = soup.find(id='detailedinfo')
+    return [[dd.get_text(' ', strip=True) for dd in dl.find_all('dd', recursive=False)]
+            for dl in info.find_all('dl')] if info else []
+
+
+def _smf_posts(soup):
+    for block in _smf_blocks(soup):
+        for value in block:
+            count = _search_group(r'^([\d][\d.,\s\u00a0]*)\(', value)
+            if count:
+                return re.sub(r'\D', '', count)
+    return None
+
+
+def _smf_dates(soup):
+    info = soup.find(id='detailedinfo')
+    last = info.find('dl', class_='noborder') if info else None
+    values = [dd.get_text(' ', strip=True) for dd in last.find_all('dd', recursive=False)] if last else []
+    values = [v if re.search(r'\d', v) else None for v in values]
+    created = values[0] if values else None
+    # with the status hidden only the date and local time (and maybe language) remain
+    seen = values[-1] if len(values) >= 3 else None
+    return created, seen
+
+
+def _smf_host(soup):
+    link = soup.find('a', href=re.compile(r'area=showposts;u=\d+'))
+    return urlparse(link['href']).hostname if link else None
+
+
+def _smf_links(soup):
+    """External links in the icon list under the avatar (website, socials)."""
+    info, host = soup.find(id='basicinfo'), _smf_host(soup)
+    hrefs = [a['href'] for a in info.select('ul a[href^="http"]')] if info else []
+    return list(dict.fromkeys(h for h in hrefs if urlparse(h).hostname != host))
+
+
+def _smf_website(soup):
+    """The website icon: SMF 2.1 marks it main_icons www, 2.0 uses www_sm.gif."""
+    info = soup.find(id='basicinfo')
+    for a in info.select('ul a[href^="http"]') if info else []:
+        if a.select_one('.www') or a.select_one('img[src*="www_sm"]'):
+            return a['href']
+    return None
+
+
 def _phpbb_profile(page):
     """Read what a phpBB board shows about one member, which has no API behind it.
 
@@ -6360,6 +6412,24 @@ schemes = {
             'to': 'https://tweakers.net/gallery/{username}/',
             'headers': {'Cookie': 'authId=00000000-0000-4000-8000-000000000000'},
         }],
+    },
+
+
+    'SMF profile': {
+        'url_hints': ('action=profile',),
+        'flags': ['id="basicinfo"', 'id="detailedinfo"', 'action=profile;area=showposts;u='],
+        'bs': True,
+        'fields': {
+            'uid': lambda x: _search_group(r'area=showposts;u=(\d+)', x.find('a', href=re.compile(r'area=showposts;u=\d+'))['href']),
+            'username': lambda x: x.select_one('#basicinfo .username h4').find(string=True, recursive=False).strip(),
+            'role': lambda x: x.select_one('#basicinfo .username .position').get_text(strip=True) or None,
+            'image': lambda x: x.select_one('#basicinfo img.avatar')['src'],
+            'website': _smf_website,
+            'links': lambda x: _smf_links(x) or None,
+            'posts_count': _smf_posts,
+            'created_at': lambda x: _smf_dates(x)[0],
+            'latest_activity_at': lambda x: _smf_dates(x)[1],
+        },
     },
 }
 

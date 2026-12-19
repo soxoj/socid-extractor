@@ -2125,3 +2125,15 @@ def test_tweakers():
     assert '/u/1/' in info.get('image')
     assert int(info.get('karma')) > 400000
     assert int(info.get('posts_count')) > 20000
+
+
+def test_smf_profile():
+    """SMF profile"""
+    info = extract(parse('https://forum.crazy-orc.org/index.php?action=profile;user=ManuDevil')[0])
+
+    assert info.get('uid') == '1'
+    assert info.get('username') == 'ManuDevil'
+    assert info.get('website') == 'https://www.manudevil.com'
+    assert 'https://www.github.com/ManuDevil' in info.get('links')
+    assert info.get('created_at') == '08 Mars 2007 à 20:46:52'
+    assert int(info.get('posts_count')) > 6000

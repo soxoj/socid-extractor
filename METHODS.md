@@ -276,5 +276,6 @@
 271 | Vanilla | [vanilla](https://github.com/soxoj/socid-extractor/search?q=test_vanilla), [vanilla_about_panel](https://github.com/soxoj/socid-extractor/search?q=test_vanilla_about_panel) | requests from GitHub Actions CI servers are blocked |
 272 | BuyMeACoffee API | [buymeacoffee](https://github.com/soxoj/socid-extractor/search?q=test_buymeacoffee) |  |
 273 | Tweakers profile | [tweakers](https://github.com/soxoj/socid-extractor/search?q=test_tweakers) | anti-bot / captcha / rate limiting from the site |
+274 | SMF profile | [smf_profile](https://github.com/soxoj/socid-extractor/search?q=test_smf_profile) |  |
 
-The table has been updated at 2026-12-19 10:57:32.396825 UTC
+The table has been updated at 2026-12-19 10:59:16.143643 UTC
