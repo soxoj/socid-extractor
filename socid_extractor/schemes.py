@@ -7,6 +7,12 @@ from urllib.parse import parse_qs, unquote, urlparse
 from .utils import *
 
 
+# Sites that answer a browser User-Agent from a non-browser client with a
+# challenge, but serve a client that says what it is (Wikimedia's UA policy asks
+# for exactly this: https://meta.wikimedia.org/wiki/User-Agent_policy)
+BOT_USER_AGENT = 'socid-extractor (+https://github.com/soxoj/socid-extractor)'
+
+
 def _habr_profile(page):
     """Read the author record Habr renders into its Pinia store.
 
@@ -287,6 +293,58 @@ def _vbulletin_uid(soup):
     return ids.pop() if len(ids) == 1 else None
 
 
+def _vbulletin_stat_groups(soup):
+    """Statistics of a vBulletin member page as groups of value elements.
+    vB3 puts each group in a <fieldset class="statistics_group"> of
+    <li><span class="shade">label:</span> value</li>; vB4 puts <dl class="stats">
+    rows under <h5> group headings in #view-stats. Labels are localised; the
+    first group opens with the post count, the "general" group holds the last
+    activity (the value carrying a <span class="time">) and the join date."""
+    groups = []
+    for fieldset in soup.select('fieldset.statistics_group'):
+        groups.append(fieldset.find_all('li'))
+    stats = soup.find(id='view-stats')
+    if stats and not groups:
+        for node in stats.find_all(['h5', 'dl']):
+            if node.name == 'h5' or not groups:
+                groups.append([])
+            if node.name == 'dl' and node.find('dd'):
+                groups[-1].append(node.find('dd'))
+    return [g for g in groups if g]
+
+
+def _vbulletin_value(node):
+    shade = node.find(class_='shade')
+    text = node.get_text(' ', strip=True)
+    if shade:
+        text = text.replace(shade.get_text(' ', strip=True), '', 1)
+    return ' '.join(text.split()) or None
+
+
+def _vbulletin_posts(soup):
+    groups = _vbulletin_stat_groups(soup)
+    value = _vbulletin_value(groups[0][0]) if groups else None
+    return re.sub(r'[^0-9]', '', value) if value and re.fullmatch(r'[\d.,\s\u00a0]+', value) else None
+
+
+def _vbulletin_dates(soup):
+    """(joined, last activity) from the stats group that holds a timed value."""
+    for group in _vbulletin_stat_groups(soup)[1:]:
+        if not any(node.find(class_='time') for node in group):
+            continue
+        seen = next((_vbulletin_value(n) for n in group if n.find(class_='time')), None)
+        joined = next((_vbulletin_value(n) for n in group if not n.find(class_='time') and not n.find('a')
+                       and not re.fullmatch(r'\d+(?:[.,]\d+)?', _vbulletin_value(n) or '0')), None)
+        return joined, seen
+    last = soup.find(id='last_online')
+    return None, _vbulletin_value(last) if last else None
+
+
+def _vbulletin_title(soup):
+    title = soup.select_one('#userinfo .usertitle') or soup.select_one('#username_box h2')
+    return title.get_text(' ', strip=True) or None if title else None
+
+
 def _vbulletin_username(soup):
     member_username = soup.find(class_='member_username')
     if member_username:
@@ -295,7 +353,16 @@ def _vbulletin_username(soup):
     username_box = soup.find(id='username_box')
     heading = username_box.find('h1') if username_box else None
     if heading:
-        return heading.get_text(' ', strip=True)
+        # the heading also holds the online-status icon/text ("<name> is offline")
+        own = ' '.join(t.strip() for t in heading.find_all(string=True, recursive=False)
+                       if t.strip() and type(t).__name__ == 'NavigableString')
+        return own or heading.get_text(' ', strip=True)
+
+    # vBulletin 3.0-3.6: <td class="tcat">View Profile<span class="normal">: name</span></td>
+    for cell in soup.select('td.tcat span.normal'):
+        name = cell.get_text(' ', strip=True).lstrip(':').strip()
+        if name:
+            return name
     return None
 
 
@@ -392,7 +459,8 @@ def _xenforo_profile(page):
         match = re.search(pattern, page)
         return match.group(1) if match else None
 
-    member = re.search(r'og:url"\s+content="[^"]*/members/([^/"]+)\.(\d+)/', page)
+    # boards without URL rewriting link index.php?members/<name>.<id>/
+    member = re.search(r'og:url"\s+content="[^"]*[/?]members/([^/"]+)\.(\d+)/', page)
     if member:
         uid, username = member.group(2), unquote(member.group(1))
     elif 'memberHeader' in page:
@@ -404,51 +472,151 @@ def _xenforo_profile(page):
     def digits(value):
         return re.sub(r'[^0-9]', '', value) or None if value else None
 
-    times = re.findall(r'<time[^>]*datetime="([^"]+)"', page)
+    # og:url carries the URL slug, which XenForo lower-cases and strips of
+    # punctuation; the member header shows the name as the member wrote it
+    shown = find(r'class="memberHeader-name"[\s\S]*?class="username[^"]*"[^>]*>([\s\S]*?)</span>\s*(?:</span>|<)')
+    shown = html.unescape(re.sub(r'<[^>]+>', '', shown)).strip() if shown else None
+    if shown:
+        username = shown
+
+    # XenForo 2 renders "Last seen" in <dd dir="auto"> and "Joined" in a plain
+    # <dd>, in whichever order the theme puts them; XenForo 1 has neither.
+    joined = find(r'<dd>\s*<time[^>]*datetime="([^"]+)"')
+    seen = find(r'<dd dir="auto">\s*<time[^>]*datetime="([^"]+)"')
+    if not joined and not seen:
+        times = re.findall(r'<time[^>]*datetime="([^"]+)"', page)
+        joined, seen = (times + [None, None])[:2]
+    image = find(r'<img[^>]+src="([^"]*/avatars/[^"]+)"')
+    base = find(r'og:url"\s+content="(https?://[^/"]+)')
+    if image and image.startswith('/') and not image.startswith('//') and base:
+        image = base + image
     return json.dumps({
         'uid': uid,
         'username': username,
-        'image': find(r'<img[^>]+src="([^"]*/avatars/[^"]+)"'),
-        'created_at': times[0] if times else None,
-        'latest_activity_at': times[1] if len(times) > 1 else None,
+        'image': image,
+        'created_at': joined,
+        'latest_activity_at': seen,
         # counters come out of the page grouped, as "9,193"
-        'posts_count': digits(find(r'search/member\?user_id=\d+"[^>]*>\s*([\d,.\s]+?)\s*<')),
+        'posts_count': digits(find(r'search/member(?:\?|&amp;|&)user_id=\d+"[^>]*>\s*([\d,.\s]+?)\s*<')),
         'xenforo_points': digits(find(r'/trophies"[^>]*>\s*([\d,.\s]+?)\s*<')),
     })
 
 
-def _phpbb_subsilver_member(page):
-    """phpBB 3 member list in the subsilver2 theme (and themes built on it),
-    filtered by name: rows are <tr class="row1|row2"> with fixed columns
-    #, username, joined, posts, rank (image), PM, e-mail, website. Exactly one
-    row naming a member is the member asked for; anything else yields nothing."""
-    member_link = r'<a href="[^"]*memberlist\.php\?mode=viewprofile(?:&amp;|&)u=(\d+)[^"]*"[^>]*>([^<]+)</a>'
-    # the column headers sort the member list (sk=c: by join date); a search
-    # result page also has row1/row2 rows, with other columns
-    if not re.search(r'memberlist\.php\?[^"]*sk=c', page):
-        return {}
-    rows = [r for r in re.findall(r'<tr class="row[12]">([\s\S]*?)</tr>', page) if re.search(member_link, r)]
-    if len(rows) != 1:
-        return {}
-    cells = re.findall(r'<td[^>]*>([\s\S]*?)</td>', rows[0])
-    if len(cells) < 5:
-        return {}
-    member = re.search(member_link, cells[1])
-    if not member:
-        return {}
+def _phpbb_search_activity(page, posts):
+    """What an author search shows besides the identity, read from markup only.
 
-    def text(fragment):
-        return ' '.join(html.unescape(re.sub(r'<[^>]+>', '', fragment)).split()) or None
+    Results are newest first, so the first post's date is the latest activity;
+    it stays in the board's own language and format. The heading holds the
+    total number of hits ("Search found 134 matches", "Die Suche ergab 134
+    Treffer"): only its number is read. Forum and topic names come from the
+    viewforum/viewtopic links in each post's header, in order of appearance.
+    """
+    def unique(values):
+        return list(dict.fromkeys(v for v in values if v))
 
-    posts = text(cells[3])
+    def link_texts(pattern):
+        return unique(html.unescape(re.sub(r'<[^>]+>', '', t)).strip()
+                      for block in posts for t in re.findall(pattern, block))
+
+    first = posts[0]
+    date = (_search_group(r'<dd class="search-result-date">\s*([^<]+?)\s*</dd>', first)
+            # older themes put the date in the first plain <dd>
+            or _search_group(r'</dt>\s*<dd>\s*([^<]*\d[^<]*?)\s*</dd>', first))
+    heading = _search_group(r'<h2 class="searchresults-title">([^<]*)</h2>', page)
+    matches = _search_group(r'(\d+(?:[.,\s\u00a0\u202f]\d{3})*)', heading) if heading else None
     return {
-        'uid': member.group(1),
-        'username': html.unescape(member.group(2)).strip(),
-        'created_at': text(cells[2]),
-        'posts_count': re.sub(r'\D', '', posts) if posts and re.fullmatch(r'[\d.,\s]+', posts) else None,
-        'role': _search_group(r'<img[^>]*\balt="([^"]+)"', cells[4]) or text(cells[4]),
-        'website': _search_group(r'<a href="(https?://[^"]+)"', cells[-1]),
+        'last_posts_count': len(posts),
+        'latest_activity_at': date,
+        'posts_count': re.sub(r'\D', '', matches) if matches else None,
+        'forums': link_texts(r'<a href="[^"]*viewforum\.php\?[^"]*"[^>]*>([\s\S]*?)</a>'),
+        'topics': link_texts(r'<a href="[^"]*viewtopic\.php\?(?:[^"]*?(?:&amp;|&))?t=\d+[^"]*"[^>]*>([\s\S]*?)</a>'),
     }
+
+
+def _smf_blocks(soup):
+    """SMF profile summary: #detailedinfo holds <dl> blocks of localised
+    <dt>label</dt><dd>value</dd> pairs, so values are told apart by shape and
+    place, never by label. The posts row reads "1,726 (0.3 per day)"; the
+    last block ("noborder") starts with the registration date, then the
+    member's local time, and ends with the last visit unless they hide it."""
+    info = soup.find(id='detailedinfo')
+    return [[dd.get_text(' ', strip=True) for dd in dl.find_all('dd', recursive=False)]
+            for dl in info.find_all('dl')] if info else []
+
+
+def _smf_posts(soup):
+    for block in _smf_blocks(soup):
+        for value in block:
+            count = _search_group(r'^([\d][\d.,\s\u00a0]*)\(', value)
+            if count:
+                return re.sub(r'\D', '', count)
+    return None
+
+
+def _smf_dates(soup):
+    info = soup.find(id='detailedinfo')
+    last = info.find('dl', class_='noborder') if info else None
+    values = [dd.get_text(' ', strip=True) for dd in last.find_all('dd', recursive=False)] if last else []
+    values = [v if re.search(r'\d', v) else None for v in values]
+    created = values[0] if values else None
+    # with the status hidden only the date and local time (and maybe language) remain
+    seen = values[-1] if len(values) >= 3 else None
+    return created, seen
+
+
+def _smf_host(soup):
+    link = soup.find('a', href=re.compile(r'area=showposts;u=\d+'))
+    return urlparse(link['href']).hostname if link else None
+
+
+def _smf_links(soup):
+    """External links in the icon list under the avatar (website, socials)."""
+    info, host = soup.find(id='basicinfo'), _smf_host(soup)
+    hrefs = [a['href'] for a in info.select('ul a[href^="http"]')] if info else []
+    return list(dict.fromkeys(h for h in hrefs if urlparse(h).hostname != host))
+
+
+def _smf_website(soup):
+    """The website icon: SMF 2.1 marks it main_icons www, 2.0 uses www_sm.gif."""
+    info = soup.find(id='basicinfo')
+    for a in info.select('ul a[href^="http"]') if info else []:
+        if a.select_one('.www') or a.select_one('img[src*="www_sm"]'):
+            return a['href']
+    return None
+
+
+def _searched_member(data, name_key):
+    """Member-name autocomplete endpoints (Invision findMember, MyBB get_users)
+    list every member whose name starts with (on some boards: contains) the
+    query. The answer does not say what was asked, but the member asked for is
+    the one whose name is contained in all the others."""
+    members = [m for m in data if isinstance(m, dict) and m.get(name_key)] if isinstance(data, list) else []
+    for m in members:
+        name = str(m[name_key]).lower()
+        if all(name in str(o[name_key]).lower() for o in members):
+            return m
+    return {}
+
+
+def _flarum_page_user(page):
+    """A Flarum page carries its JSON:API document: Flarum 1.x in
+    <script id="flarum-json-payload">, older builds inline in app.load({...}).
+    Returns the user resource with its group names folded in, or {} when the
+    page is not a user profile (a discussion, the index, an error page)."""
+    raw = _search_group(r'<script id="flarum-json-payload" type="application/json">([\s\S]*?)</script>', page)
+    if raw is None:
+        raw = _search_group(r'app\.load\((\{[\s\S]*?\})\);?\s*(?:flarum|app)\.', page)
+    try:
+        doc = json.loads(raw or '').get('apiDocument') or {}
+    except ValueError:
+        return {}
+    user = doc.get('data')
+    if not isinstance(user, dict) or user.get('type') != 'users':
+        return {}
+    group_ids = {g.get('id') for g in ((user.get('relationships') or {}).get('groups') or {}).get('data') or []}
+    groups = [i.get('attributes', {}).get('nameSingular') for i in doc.get('included') or []
+              if i.get('type') == 'groups' and i.get('id') in group_ids]
+    return {**(user.get('attributes') or {}), 'id': user.get('id'), 'groups': [g for g in groups if g]}
 
 
 def _phpbb_profile(page):
@@ -491,7 +659,7 @@ def _phpbb_profile(page):
         uids = {_search_group(member_link, block) for block in posts} - {None}
         if None in names or len(names) != 1 or len(uids) != 1:
             return '{}'
-        return json.dumps({'uid': uids.pop(), 'username': names.pop()})
+        return json.dumps({'uid': uids.pop(), 'username': names.pop(), **_phpbb_search_activity(page, posts)})
 
     # the member list filtered by name: exactly one row names a member
     listing = re.search(r'<table[^>]*id="memberlist"[\s\S]*?</table>', page)
@@ -868,6 +1036,53 @@ def _wikidot_field(soup, label):
                 return dd.get_text(' ', strip=True) or None
     return None
 
+_NL_MONTHS = {
+    'januari': 1, 'februari': 2, 'maart': 3, 'april': 4, 'mei': 5, 'juni': 6,
+    'juli': 7, 'augustus': 8, 'september': 9, 'oktober': 10, 'november': 11, 'december': 12,
+}
+
+
+def _nl_date(text):
+    """'11 juni 1999' -> '1999-06-11'; '10 december 2026 20:06' -> '2026-12-10 20:06'."""
+    m = re.search(r'(\d{1,2}) ([a-z]+) (\d{4})(?: (\d{1,2}:\d{2}))?', text or '')
+    if not m or m.group(2) not in _NL_MONTHS:
+        return None
+    date = '%s-%02d-%02d' % (m.group(3), _NL_MONTHS[m.group(2)], int(m.group(1)))
+    return f'{date} {m.group(4)}' if m.group(4) else date
+
+
+def _tweakers_cell(soup, label):
+    """Tweakers gallery tables are rows of <td class="title">label</td><td>value</td>."""
+    for td in soup.select('table.galleryInnerTable td.title'):
+        if td.get_text(strip=True) == label:
+            return td.find_next_sibling('td')
+    return None
+
+
+def _tweakers_text(soup, label):
+    cell = _tweakers_cell(soup, label)
+    return cell.get_text(' ', strip=True) or None if cell else None
+
+
+def _tweakers_count(soup, label):
+    """Stat cells read '<span class="ranking">#817</span> 2.585 (0,32 per dag)':
+    skip the ranking and drop the Dutch thousands separators."""
+    cell = _tweakers_cell(soup, label)
+    if not cell:
+        return None
+    text = ' '.join(s for s in cell.find_all(string=True)
+                    if not s.find_parent('span', class_='ranking'))
+    m = re.search(r'\d[\d.]*', text)
+    return m.group(0).replace('.', '') if m else None
+
+
+def _tweakers_registered(soup, index):
+    """'Geregistreerd op 11 juni 1999, laatste wijziging 5 februari 2025.'"""
+    text = soup.select_one('.memberInfo p.registered').get_text(' ', strip=True)
+    parts = [p for p in text.split(',') if _nl_date(p)]
+    return _nl_date(parts[index]) if len(parts) > index else None
+
+
 def _sc_value(soup, label, strip=None):
     """Star Citizen profile field lookup: find <p class="entry"> with given
     <span class="label">label</span> and return its <strong class="value">."""
@@ -959,6 +1174,82 @@ _PATREON_FIELDS = {
     'created_at': lambda x: x['campaign']['data']['attributes']['published_at'],
     'bio': lambda x: x['campaign']['data']['attributes']['summary'],
 }
+
+
+def _discuz_space(page):
+    """Read a Discuz! member space (home.php?mod=space&username=<name>). Labels
+    are in the board's language (mostly Chinese), so values are found by
+    markup: the member's id is on the send-PM / add-friend links (the markers
+    maigret's engine checks), the counters are links to the member's friends,
+    replies and threads, and the dates are the YYYY-M-D values of the
+    activity list (#pbbs: registered, last visit, ...), in template order.
+    A page whose links name several members is not one member's space."""
+    uids = set(re.findall(r'id="a_(?:sendpm|friend_li)_(\d+)"', page))
+    uids |= set(re.findall(r'\(UID: (\d+)\)', page))
+    if len(uids) != 1:
+        return {}
+    uid = uids.pop()
+
+    def text(fragment):
+        return html.unescape(re.sub(r'<[^>]+>', '', fragment or '')).strip() or None
+
+    def count(kind):
+        link = _search_group(r'mod=space&(?:amp;)?uid=' + uid + r'&(?:amp;)?do=' + kind + r'[^"]*"[^>]*>([^<]*)</a>', page)
+        return _search_group(r'(\d+)\s*$', link.strip()) if link else None
+
+    username = (text(_search_group(r'<h2 class="mbn">\s*([^<]+?)\s*<span class="xw0">\(UID', page))
+                or text(_search_group(r'<h2 class="mt">([\s\S]*?)</h2>', page))
+                or text(_search_group(r'id="profile_content"[\s\S]*?<h2[^>]*>([\s\S]*?)</h2>', page)))
+    # UCenter serves avatar.php?uid=<id>; some boards link the stored file instead
+    avatar = _search_group(r'<img src="([^"]*(?:avatar\.php\?uid=' + uid + r'&[^"]*|/avatar/[^"]+))"', page)
+    activity = _search_group(r'<ul id="pbbs"[^>]*>([\s\S]*?)</ul>', page) or ''
+    dates = re.findall(r'</em>\s*(\d{4}-\d{1,2}-\d{1,2}(?: \d{1,2}:\d{2})?)', activity)
+    groups = [text(g) for g in re.findall(r'ac=usergroup&(?:amp;)?gid=\d+"[^>]*>([\s\S]*?)</a>', page)]
+    return {
+        'uid': uid,
+        'username': username,
+        'image': avatar if avatar and 'noavatar' not in avatar else None,
+        'friends_count': count(r'friend'),
+        'replies_count': count(r'thread&(?:amp;)?view=me&(?:amp;)?type=reply'),
+        'topics_count': count(r'thread&(?:amp;)?view=me&(?:amp;)?type=thread'),
+        'groups': list(dict.fromkeys(g for g in groups if g)),
+        'created_at': dates[0] if dates else None,
+        'latest_activity_at': dates[1] if len(dates) > 1 else None,
+    }
+
+
+def _phpbb_subsilver_member(page):
+    """phpBB 3 member list in the subsilver2 theme (and themes built on it),
+    filtered by name: rows are <tr class="row1|row2"> with fixed columns
+    #, username, joined, posts, rank (image), PM, e-mail, website. Exactly one
+    row naming a member is the member asked for; anything else yields nothing."""
+    member_link = r'<a href="[^"]*memberlist\.php\?mode=viewprofile(?:&amp;|&)u=(\d+)[^"]*"[^>]*>([^<]+)</a>'
+    # the column headers sort the member list (sk=c: by join date); a search
+    # result page also has row1/row2 rows, with other columns
+    if not re.search(r'memberlist\.php\?[^"]*sk=c', page):
+        return {}
+    rows = [r for r in re.findall(r'<tr class="row[12]">([\s\S]*?)</tr>', page) if re.search(member_link, r)]
+    if len(rows) != 1:
+        return {}
+    cells = re.findall(r'<td[^>]*>([\s\S]*?)</td>', rows[0])
+    if len(cells) < 5:
+        return {}
+    member = re.search(member_link, cells[1])
+    if not member:
+        return {}
+
+    def text(fragment):
+        return ' '.join(html.unescape(re.sub(r'<[^>]+>', '', fragment)).split()) or None
+
+    posts = text(cells[3])
+    return {
+        'uid': member.group(1),
+        'username': html.unescape(member.group(2)).strip(),
+        'created_at': text(cells[2]),
+        'posts_count': re.sub(r'\D', '', posts) if posts and re.fullmatch(r'[\d.,\s]+', posts) else None,
+        'role': _search_group(r'<img[^>]*\balt="([^"]+)"', cells[4]) or text(cells[4]),
+        'website': _search_group(r'<a href="(https?://[^"]+)"', cells[-1]),
+    }
 
 
 schemes = {
@@ -1071,7 +1362,10 @@ schemes = {
     'GitHub API': {
         'url_hints': ('api.github.com', 'github.com'),
         'flags': ['gists_url', 'received_events_url'],
-        'regex': r'^({[\S\s]+?})$',
+        # greedy on purpose: with re.MULTILINE a non-greedy match stops at the
+        # first line that ends in `}`, and an authorized request for your own
+        # account appends a nested `plan` object as the last key
+        'regex': r'^({[\S\s]+})$',
         'extract_json': True,
         'url_mutations': [
             {
@@ -1763,6 +2057,12 @@ schemes = {
     'Medium RSS': {
         'url_hints': ('medium.com',),
         'flags': ['<rss', 'medium.com', 'Stories by'],
+        # the profile page sits behind a Cloudflare challenge for non-browser
+        # clients; the author feed does not
+        'url_mutations': [{
+            'from': r'https?://medium\.com/@(?P<username>[^/?#]+)/?(?:[?#]|$)',
+            'to': 'https://medium.com/feed/@{username}',
+        }],
         'regex': r'<title><!\[CDATA\[Stories by (?P<fullname>[^\]]+?) on Medium\]\]></title>[\s\S]*?<link>https://medium\.com/@(?P<username>[^?/<\s]+)[\s\S]*?<image>\s*<url>(?P<image>[^<]+)</url>[\s\S]*?<lastBuildDate>(?P<latest_activity_at>[^<]+)</lastBuildDate>',
         'fields': {},
     },
@@ -2565,6 +2865,10 @@ schemes = {
             'uid': _vbulletin_uid,
             'username': _vbulletin_username,
             'image': lambda x: x.find('span', {'class': 'avatarcontainer'}).find('img').get('src'),
+            'role': _vbulletin_title,
+            'posts_count': _vbulletin_posts,
+            'created_at': lambda x: _vbulletin_dates(x)[0],
+            'latest_activity_at': lambda x: _vbulletin_dates(x)[1],
         }
     },
     'Tumblr (default theme)': {
@@ -3392,21 +3696,25 @@ schemes = {
                 # 60.5% of the wikis maigret knows keep api.php at the root
                 'from': r'https?://(?P<host>[^/?#]+)[^?#]*?/(?:wiki/)?User:(?P<username>[^/?#]+)',
                 'to': 'https://{host}/api.php?action=query&list=users&ususers={username}&usprop=editcount|registration|groups|gender&format=json',
+                'headers': {'User-Agent': BOT_USER_AGENT},
             },
             {
                 # another 31% under /w
                 'from': r'https?://(?P<host>[^/?#]+)[^?#]*?/(?:wiki/)?User:(?P<username>[^/?#]+)',
                 'to': 'https://{host}/w/api.php?action=query&list=users&ususers={username}&usprop=editcount|registration|groups|gender&format=json',
+                'headers': {'User-Agent': BOT_USER_AGENT},
             },
             {
                 # then /mediawiki
                 'from': r'https?://(?P<host>[^/?#]+)[^?#]*?/(?:wiki/)?User:(?P<username>[^/?#]+)',
                 'to': 'https://{host}/mediawiki/api.php?action=query&list=users&ususers={username}&usprop=editcount|registration|groups|gender&format=json',
+                'headers': {'User-Agent': BOT_USER_AGENT},
             },
             {
                 # and /wiki — the four together cover 97.6% of them
                 'from': r'https?://(?P<host>[^/?#]+)[^?#]*?/(?:wiki/)?User:(?P<username>[^/?#]+)',
                 'to': 'https://{host}/wiki/api.php?action=query&list=users&ususers={username}&usprop=editcount|registration|groups|gender&format=json',
+                'headers': {'User-Agent': BOT_USER_AGENT},
             },
         ],
         'fields': {
@@ -4096,6 +4404,12 @@ schemes = {
     },
     'BuyMeACoffee': {
         'url_hints': ('buymeacoffee.com',),
+        # Cloudflare challenges the profile page for non-browser clients; the
+        # app's creator API, which the page itself loads, is not challenged
+        'url_mutations': [{
+            'from': r'https?://(?:www\.)?buymeacoffee\.com/(?P<username>[A-Za-z0-9_-]+)/?(?:[?#]|$)',
+            'to': 'https://app.buymeacoffee.com/api/creators/slug/{username}',
+        }],
         'flags': ['buymeacoffee.com', 'og:title'],
         'bs': True,
         'fields': {
@@ -4114,8 +4428,9 @@ schemes = {
     },
     'Snapchat': {
         'url_hints': ('snapchat.com',),
-        # Not '@type":"ProfilePage' alone: schema.org is generic, the snapcode is not.
-        'flags': ['ProfilePage', 'deeplink/snapcode'],
+        # Not '@type":"ProfilePage' alone: schema.org is generic, the profile URL is
+        # not. (The snapcode, the earlier second flag, is no longer on the page.)
+        'flags': ['ProfilePage', 'www.snapchat.com/@'],
         'regex': r'^([\s\S]+)$',
         'extract_json': True,
         'transforms': [_snapchat_profile],
@@ -4197,25 +4512,6 @@ schemes = {
                 'to': 'https://{base}/api/users?filter[q]={username}',
             },
         ],
-    },
-    'Snapchat': {
-        'flags': ['__NEXT_DATA__', '"userProfile":'],
-        'regex': r'<script[^>]+id="__NEXT_DATA__"[^>]*>([\s\S]+?)</script>',
-        'extract_json': True,
-        'transforms': [
-            json.loads,
-            lambda x: x['props']['pageProps'],
-            json.dumps,
-        ],
-        'fields': {
-            'username': lambda x: x['userProfile']['userInfo'].get('username'),
-            'fullname': lambda x: x['userProfile']['userInfo'].get('displayName'),
-            'bio': lambda x: x.get('pageMetadata', {}).get('pageDescription', {}).get('value'),
-            'url': lambda x: x.get('linkPreview', {}).get('canonicalUrl'),
-            'image': lambda x: x.get('linkPreview', {}).get('twitterImage', {}).get('url'),
-            'snapcode_image': lambda x: x['userProfile']['userInfo'].get('snapcodeImageUrl'),
-            'profile_type': lambda x: x['userProfile'].get('$case'),
-        }
     },
     'Bio Site': {
         'url_hints': ('bio.site',),
@@ -6102,7 +6398,7 @@ schemes = {
     # XenForo has no public API — everything comes off the member page, and one
     # scheme covers every instance of it.
     'XenForo': {
-        'flags': ['data-user-id="', '/members/'],
+        'flags': ['data-user-id="', 'members/'],
         'regex': r'^([\s\S]+)$',
         'extract_json': True,
         'transforms': [_xenforo_profile],
@@ -6166,9 +6462,6 @@ schemes = {
             'to': '{base}/api/user/{userslug}',
         }],
     },
-    # phpBB has no public API either. One scheme reads the three pages a board
-    # answers about a member: the member list filtered by name, the author
-    # search, and the profile itself.
     'phpBB': {
         'url_hints': ('memberlist.php', 'search.php?author='),
         'flags': ['id="phpbb"', 'memberlist.php?mode=viewprofile'],
@@ -6181,6 +6474,10 @@ schemes = {
             'created_at': lambda x: x.get('created_at'),
             'posts_count': lambda x: x.get('posts_count'),
             'website': lambda x: x.get('website'),
+            'last_posts_count': lambda x: x.get('last_posts_count'),
+            'latest_activity_at': lambda x: x.get('latest_activity_at'),
+            'forums': lambda x: x.get('forums'),
+            'topics': lambda x: x.get('topics'),
         },
     },
     'Gitea / Forgejo': {
@@ -6249,6 +6546,165 @@ schemes = {
             'visits_count': lambda x: x.get('visits_count'),
             'points': lambda x: x.get('points'),
             'role': lambda x: x.get('role'),
+        },
+    },
+    'BuyMeACoffee API': {
+        'url_hints': ('buymeacoffee.com',),
+        'flags': ['"project_slug"', '"profile_full_name"'],
+        'regex': r'^(\{[\s\S]+\})$',
+        'extract_json': True,
+        'transforms': [
+            json.loads,
+            lambda x: x.get('data') or {},
+            json.dumps,
+        ],
+        'fields': {
+            'uid': lambda x: x.get('fk_user_id'),
+            'username': lambda x: x.get('project_slug'),
+            'fullname': lambda x: (x.get('profile') or {}).get('profile_full_name') or x.get('project_editor_name'),
+            'bio': lambda x: x.get('project_description_small') or x.get('project_description') or None,
+            'image': lambda x: (x.get('profile') or {}).get('profile_picture_url'),
+            'country_code': lambda x: (x.get('profile') or {}).get('profile_country') or None,
+            'website': lambda x: x.get('project_website') or None,
+            'twitter_username': lambda x: x.get('project_twitter_handle') or None,
+            'follower_count': lambda x: x.get('followers_count'),
+            'posts_count': lambda x: x.get('posts_count'),
+            'created_at': lambda x: (x.get('attributes') or {}).get('created_at'),
+            'is_verified': lambda x: (x.get('profile') or {}).get('profile_is_verified'),
+        },
+    },
+    'Tweakers profile': {
+        'url_hints': ('tweakers.net',),
+        'flags': ['class="galleryHeading"', 'Profiel - Tweakers</title>'],
+        'bs': True,
+        'fields': {
+            'uid': lambda x: _search_group(r'/gallery/(\d+)/', x.select_one('.galleryHeading a.thumb')['href']),
+            'username': lambda x: x.select_one('.memberInfo h1').get_text(strip=True),
+            'fullname': lambda x: _tweakers_text(x, 'Naam'),
+            'image': lambda x: x.select_one('.galleryHeading a.thumb img')['src'],
+            'role': lambda x: x.select_one('.memberInfo p.crewLabel').get_text(strip=True),
+            'created_at': lambda x: _tweakers_registered(x, 0),
+            'updated_at': lambda x: _tweakers_registered(x, 1),
+            'birthday': lambda x: _nl_date(_tweakers_text(x, 'Geboortedatum')),
+            'location': lambda x: _tweakers_text(x, 'Woonplaats'),
+            'occupation': lambda x: _tweakers_text(x, 'Beroep'),
+            'education': lambda x: _tweakers_text(x, 'Opleiding'),
+            'website': lambda x: _tweakers_cell(x, 'Homepage').find('a')['href'],
+            'comments_count': lambda x: _tweakers_count(x, 'Aantal reacties'),
+            'posts_count': lambda x: _tweakers_count(x, 'Forumreacties'),
+            'views_count': lambda x: _tweakers_count(x, 'Profielviews'),
+            'karma': lambda x: _tweakers_count(x, 'Karma'),
+            'tweakers_karma_status': lambda x: _tweakers_text(x, 'Karmastatus'),
+            'tweakers_subscription': lambda x: _tweakers_text(x, 'Abonnement'),
+            'latest_activity_at': lambda x: _nl_date(_tweakers_text(x, 'Laatste reactie')),
+        },
+        # Without an authId cookie every page 302s to the DPG Media consent
+        # wall; any UUID passes it (a real privacygate-confirm sets one).
+        'url_mutations': [{
+            'from': r'https?://(?:www\.)?tweakers\.net/gallery/(?P<username>[^/?#]+)',
+            'to': 'https://tweakers.net/gallery/{username}/',
+            'headers': {'Cookie': 'authId=00000000-0000-4000-8000-000000000000'},
+        }],
+    },
+
+
+    'SMF profile': {
+        'url_hints': ('action=profile',),
+        'flags': ['id="basicinfo"', 'id="detailedinfo"', 'action=profile;area=showposts;u='],
+        'bs': True,
+        'fields': {
+            'uid': lambda x: _search_group(r'area=showposts;u=(\d+)', x.find('a', href=re.compile(r'area=showposts;u=\d+'))['href']),
+            'username': lambda x: x.select_one('#basicinfo .username h4').find(string=True, recursive=False).strip(),
+            'role': lambda x: x.select_one('#basicinfo .username .position').get_text(strip=True) or None,
+            'image': lambda x: x.select_one('#basicinfo img.avatar')['src'],
+            'website': _smf_website,
+            'links': lambda x: _smf_links(x) or None,
+            'posts_count': _smf_posts,
+            'created_at': lambda x: _smf_dates(x)[0],
+            'latest_activity_at': lambda x: _smf_dates(x)[1],
+        },
+    },
+    'Invision findMember API': {
+        'url_hints': ('controller=ajax&do=findMember',),
+        'flags': ['[{"id":', '"value":"', '"extra":"', '"photo":"'],
+        # the id is a string in IPS 4.x and a number in later versions
+        'regex': r'^\s*(\[\{"id":"?\d+"?,"value":[\s\S]*\])\s*$',
+        'extract_json': True,
+        'transforms': [
+            json.loads,
+            lambda x: _searched_member(x, 'value'),
+            json.dumps,
+        ],
+        'fields': {
+            'uid': lambda x: str(x['id']) if x.get('id') is not None else None,
+            'username': lambda x: x.get('value'),
+            'role': lambda x: html.unescape(re.sub(r'<[^>]+>', '', x.get('extra') or '')).strip() or None,
+            # members without a picture get a letter avatar (data: URI) or the default photo
+            'image': lambda x: x.get('photo') if (x.get('photo') or '').startswith('http')
+            and '_default_photo.' not in x['photo'] else None,
+        },
+    },
+    'MyBB get_users API': {
+        'url_hints': ('xmlhttp.php?action=get_users',),
+        'flags': ['[{"uid":"', '"id":"', '"text":"'],
+        'regex': r'^\s*(\[\{"uid":"\d+","id":[\s\S]*\])\s*$',
+        'extract_json': True,
+        'transforms': [
+            json.loads,
+            lambda x: _searched_member(x, 'id'),
+            json.dumps,
+        ],
+        'fields': {
+            'uid': lambda x: x.get('uid'),
+            'username': lambda x: x.get('id'),
+        },
+    },
+    'Flarum user': {
+        'flags': ['flarum', '"apiDocument"', '"type":"users"'],
+        'regex': r'^([\s\S]+)$',
+        'extract_json': True,
+        'transforms': [
+            _flarum_page_user,
+            json.dumps,
+        ],
+        'fields': {
+            'uid': lambda x: x.get('id'),
+            'username': lambda x: x.get('username'),
+            'fullname': lambda x: x.get('displayName') if x.get('displayName') != x.get('username') else None,
+            'image': lambda x: x.get('avatarUrl'),
+            'bio': lambda x: x.get('bio'),
+            'created_at': lambda x: x.get('joinTime'),
+            'latest_activity_at': lambda x: x.get('lastSeenAt'),
+            'posts_count': lambda x: x.get('commentCount'),
+            'topics_count': lambda x: x.get('discussionCount'),
+            'follower_count': lambda x: x.get('followerCount'),
+            'following_count': lambda x: x.get('followingCount'),
+            'views_count': lambda x: x.get('profileViewsCount'),
+            'groups': lambda x: x.get('groups'),
+        },
+    },
+    # phpBB has no public API either. One scheme reads the three pages a board
+    # answers about a member: the member list filtered by name, the author
+    # search, and the profile itself.
+    'Discuz! space': {
+        'url_hints': ('mod=space',),
+        'flags': ['mod=space&', 'mod=spacecp&', 'id="a_sendpm_'],
+        'regex': r'^([\s\S]+)$',
+        'extract_json': True,
+        'transforms': [
+            _discuz_space,
+            json.dumps,
+        ],
+        'fields': {
+            'uid': lambda x: x.get('uid'),
+            'username': lambda x: x.get('username'),
+            'image': lambda x: x.get('image'),
+            'friends_count': lambda x: x.get('friends_count'),
+            'replies_count': lambda x: x.get('replies_count'),
+            'topics_count': lambda x: x.get('topics_count'),
+            'groups': lambda x: x.get('groups'),
+            'created_at': lambda x: x.get('created_at'),
+            'latest_activity_at': lambda x: x.get('latest_activity_at'),
         },
     },
     'phpBB (subsilver2)': {
