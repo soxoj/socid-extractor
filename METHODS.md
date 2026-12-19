@@ -42,8 +42,8 @@
 37 | Instagram GraphQL | [instagram_graphql_bio_links_and_tagged_usernames](https://github.com/soxoj/socid-extractor/search?q=test_instagram_graphql_bio_links_and_tagged_usernames), [instagram_graphql_e2e](https://github.com/soxoj/socid-extractor/search?q=test_instagram_graphql_e2e) | anti-bot / captcha / rate limiting from the site, requests from GitHub Actions CI servers are blocked |
 38 | Spotify API |  |  |
 39 | EyeEm | [eyeem](https://github.com/soxoj/socid-extractor/search?q=test_eyeem) | EyeEm returns 403 for automated clients (2026) |
-40 | Medium RSS |  |  |
-41 | Medium | [medium](https://github.com/soxoj/socid-extractor/search?q=test_medium) |  |
+40 | Medium RSS | [medium_rss](https://github.com/soxoj/socid-extractor/search?q=test_medium_rss) |  |
+41 | Medium | [medium](https://github.com/soxoj/socid-extractor/search?q=test_medium) | anti-bot / captcha / rate limiting from the site |
 42 | Odnoklassniki | [odnoklassniki](https://github.com/soxoj/socid-extractor/search?q=test_odnoklassniki) |  |
 43 | Habrahabr JSON | [habr](https://github.com/soxoj/socid-extractor/search?q=test_habr), [habr_no_image](https://github.com/soxoj/socid-extractor/search?q=test_habr_no_image) | requests from GitHub Actions CI servers are blocked, requests from GitHub Actions CI servers are blocked |
 44 | My Mail.ru |  |  |
@@ -163,14 +163,14 @@
 158 | arXiv author page |  |  |
 159 | DBLP person record |  |  |
 160 | Scholia author profile |  |  |
-161 | BuyMeACoffee | [buymeacoffee](https://github.com/soxoj/socid-extractor/search?q=test_buymeacoffee) |  |
+161 | BuyMeACoffee |  |  |
 162 | Snapchat | [snapchat](https://github.com/soxoj/socid-extractor/search?q=test_snapchat) |  |
 163 | Discourse API | [discourse_api](https://github.com/soxoj/socid-extractor/search?q=test_discourse_api) |  |
 164 | Flarum API | [flarum_api](https://github.com/soxoj/socid-extractor/search?q=test_flarum_api) |  |
 165 | Bio Site | [bio_site](https://github.com/soxoj/socid-extractor/search?q=test_bio_site) |  |
 166 | Faceit API | [faceit_api](https://github.com/soxoj/socid-extractor/search?q=test_faceit_api) |  |
 167 | Fansly API | [fansly_api](https://github.com/soxoj/socid-extractor/search?q=test_fansly_api) |  |
-168 | bunq.me API | [bunq_me_api](https://github.com/soxoj/socid-extractor/search?q=test_bunq_me_api) |  |
+168 | bunq.me API | [bunq_me_api](https://github.com/soxoj/socid-extractor/search?q=test_bunq_me_api) | anti-bot / captcha / rate limiting from the site |
 169 | Codewars API |  |  |
 170 | Minds API |  |  |
 171 | HackerNoon API |  |  |
@@ -273,7 +273,13 @@
 268 | Gitea / Forgejo | [gitea_forgejo](https://github.com/soxoj/socid-extractor/search?q=test_gitea_forgejo) |  |
 269 | bbPress | [bbpress](https://github.com/soxoj/socid-extractor/search?q=test_bbpress) |  |
 270 | BuddyPress | [buddypress](https://github.com/soxoj/socid-extractor/search?q=test_buddypress) |  |
-271 | Vanilla | [vanilla](https://github.com/soxoj/socid-extractor/search?q=test_vanilla), [vanilla_about_panel](https://github.com/soxoj/socid-extractor/search?q=test_vanilla_about_panel) |  |
-272 | Discuz! space | [discuz_space](https://github.com/soxoj/socid-extractor/search?q=test_discuz_space) |  |
+271 | Vanilla | [vanilla](https://github.com/soxoj/socid-extractor/search?q=test_vanilla), [vanilla_about_panel](https://github.com/soxoj/socid-extractor/search?q=test_vanilla_about_panel) | requests from GitHub Actions CI servers are blocked |
+272 | BuyMeACoffee API | [buymeacoffee](https://github.com/soxoj/socid-extractor/search?q=test_buymeacoffee) |  |
+273 | Tweakers profile | [tweakers](https://github.com/soxoj/socid-extractor/search?q=test_tweakers) | anti-bot / captcha / rate limiting from the site |
+274 | SMF profile | [smf_profile](https://github.com/soxoj/socid-extractor/search?q=test_smf_profile) |  |
+275 | Invision findMember API | [invision_find_member](https://github.com/soxoj/socid-extractor/search?q=test_invision_find_member) |  |
+276 | MyBB get_users API | [mybb_get_users](https://github.com/soxoj/socid-extractor/search?q=test_mybb_get_users) | requests from GitHub Actions CI servers are blocked |
+277 | Flarum user | [flarum_user](https://github.com/soxoj/socid-extractor/search?q=test_flarum_user) |  |
+278 | Discuz! space | [discuz_space](https://github.com/soxoj/socid-extractor/search?q=test_discuz_space) |  |
 
-The table has been updated at 2026-12-18 21:44:18.491238 UTC
+The table has been updated at 2026-12-19 11:39:09.261846 UTC
