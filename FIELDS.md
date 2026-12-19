@@ -29,6 +29,8 @@ If `name` is a login/handle, map it to `username`.
 | `occupation` | Job title / profession | `jobTitle`, `work`, `speciality` |
 | `company` | Employer / organization | `company_name`, `organization`, `worksFor` |
 | `interests` | Interests / hobbies (free text) | `interest_names` |
+| `forums` | Forums / boards the account posted in, as listed with its recent posts | phpBB `viewforum` links |
+| `topics` | Titles of the threads behind the account's recent posts | phpBB `viewtopic` links |
 
 ## Demographics
 

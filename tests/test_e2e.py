@@ -1955,11 +1955,16 @@ def test_phpbb():
 def test_phpbb_author_search():
     """phpBB"""
     # the other shape maigret stores: the member's posts, each headed by the
-    # profile link. The search carries no counters, so only the identity is checked.
+    # profile link. Besides the identity it shows the latest posts and the hit count.
     info = extract(parse('https://forum.openoffice.org/en/forum/search.php?author=alex')[0])
 
     assert info.get('uid') == '1743'
     assert info.get('username') == 'alex'
+    assert info.get('last_posts_count') == '5'
+    assert info.get('posts_count') == '5'
+    assert info.get('latest_activity_at') == 'Wed Jan 28, 2009 11:39 pm'
+    assert 'Writer' in info.get('forums')
+    assert '[Solved] Hide footnotes automatically' in info.get('topics')
 
 
 def test_gitea_forgejo():
