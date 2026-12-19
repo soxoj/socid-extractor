@@ -2824,6 +2824,47 @@ def test_bunq_me_api_country_code_and_iban_country_can_differ():
     assert info.get('iban') == 'DE00000000000000000000'
 
 
+def _github_user_body(extra=''):
+    # shortened api.github.com/users/<login> response; the fields the scheme
+    # reads, in GitHub's own order, with room for the authorized-only tail
+    return (
+        '{\n  "login": "octocat",\n  "id": 583231,\n'
+        '  "avatar_url": "https://avatars.githubusercontent.com/u/583231?v=4",\n'
+        '  "gravatar_id": "",\n  "name": "The Octocat",\n  "company": "@github",\n'
+        '  "blog": "https://github.blog",\n  "location": "San Francisco",\n'
+        '  "bio": "A cat",\n  "twitter_username": "github",\n'
+        '  "public_repos": 8,\n  "public_gists": 8,\n  "followers": 9999,\n'
+        '  "following": 9,\n  "hireable": null,\n'
+        '  "created_at": "2011-01-25T18:44:36Z",\n'
+        '  "gists_url": "https://api.github.com/users/octocat/gists{/gist_id}",\n'
+        '  "received_events_url": "https://api.github.com/users/octocat/received_events"'
+        + extra + '\n}'
+    )
+
+
+def test_github_api_authorized_own_account_response():
+    """An api.github.com user response that carries the authorized-only tail.
+
+    **Check:** asking about the account that owns the token adds seven private
+    fields, the last of them a nested `plan` object. Its closing brace sits on
+    a line of its own, so a non-greedy regex under re.MULTILINE used to cut the
+    JSON short there and the whole page's extraction died on the truncation.
+    """
+    authorized_tail = (
+        ',\n  "private_gists": 1,\n  "total_private_repos": 3,\n'
+        '  "owned_private_repos": 3,\n  "disk_usage": 12345,\n'
+        '  "collaborators": 0,\n  "two_factor_authentication": true,\n'
+        '  "plan": {\n    "name": "free",\n    "space": 976562499,\n'
+        '    "collaborators": 0,\n    "private_repos": 10000\n  }'
+    )
+    public = extract(_github_user_body())
+    authorized = extract(_github_user_body(authorized_tail))
+
+    assert public.get('uid') == '583231'
+    # the private tail must not cost us a single public field
+    assert authorized == public
+
+
 def test_buymeacoffee_api_fixture():
     """The creator API: identity from data.profile, slug as username, empty strings dropped."""
     page = json.dumps({'data': {
@@ -2851,4 +2892,3 @@ def test_buymeacoffee_and_medium_mutations():
     assert mutate_url('https://medium.com/@lys1n')[0][0] == 'https://medium.com/feed/@lys1n'
     # the feed URL itself is not mutated again
     assert not [u for u, _ in mutate_url('https://medium.com/feed/@lys1n') if u.startswith('https://medium.com/feed/')]
-

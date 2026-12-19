@@ -115,7 +115,13 @@ def _extract_by_schemes(page, request_url=None):
                     logging.debug('Transform did not produce JSON, skipping scheme')
                     continue
 
-                json_data = json.loads(transformed)
+                try:
+                    json_data = json.loads(transformed)
+                except PROCESS_ERRORS as e:
+                    # the capture is not valid JSON: this scheme missed, and
+                    # the other schemes still get their turn on this page
+                    logging.debug('Scheme %s: %s', scheme_name, e)
+                    continue
 
                 if json_data == {}:
                     logging.debug('Unabled to extract json!')
