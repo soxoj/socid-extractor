@@ -293,6 +293,58 @@ def _vbulletin_uid(soup):
     return ids.pop() if len(ids) == 1 else None
 
 
+def _vbulletin_stat_groups(soup):
+    """Statistics of a vBulletin member page as groups of value elements.
+    vB3 puts each group in a <fieldset class="statistics_group"> of
+    <li><span class="shade">label:</span> value</li>; vB4 puts <dl class="stats">
+    rows under <h5> group headings in #view-stats. Labels are localised; the
+    first group opens with the post count, the "general" group holds the last
+    activity (the value carrying a <span class="time">) and the join date."""
+    groups = []
+    for fieldset in soup.select('fieldset.statistics_group'):
+        groups.append(fieldset.find_all('li'))
+    stats = soup.find(id='view-stats')
+    if stats and not groups:
+        for node in stats.find_all(['h5', 'dl']):
+            if node.name == 'h5' or not groups:
+                groups.append([])
+            if node.name == 'dl' and node.find('dd'):
+                groups[-1].append(node.find('dd'))
+    return [g for g in groups if g]
+
+
+def _vbulletin_value(node):
+    shade = node.find(class_='shade')
+    text = node.get_text(' ', strip=True)
+    if shade:
+        text = text.replace(shade.get_text(' ', strip=True), '', 1)
+    return ' '.join(text.split()) or None
+
+
+def _vbulletin_posts(soup):
+    groups = _vbulletin_stat_groups(soup)
+    value = _vbulletin_value(groups[0][0]) if groups else None
+    return re.sub(r'[^0-9]', '', value) if value and re.fullmatch(r'[\d.,\s\u00a0]+', value) else None
+
+
+def _vbulletin_dates(soup):
+    """(joined, last activity) from the stats group that holds a timed value."""
+    for group in _vbulletin_stat_groups(soup)[1:]:
+        if not any(node.find(class_='time') for node in group):
+            continue
+        seen = next((_vbulletin_value(n) for n in group if n.find(class_='time')), None)
+        joined = next((_vbulletin_value(n) for n in group if not n.find(class_='time') and not n.find('a')
+                       and not re.fullmatch(r'\d+(?:[.,]\d+)?', _vbulletin_value(n) or '0')), None)
+        return joined, seen
+    last = soup.find(id='last_online')
+    return None, _vbulletin_value(last) if last else None
+
+
+def _vbulletin_title(soup):
+    title = soup.select_one('#userinfo .usertitle') or soup.select_one('#username_box h2')
+    return title.get_text(' ', strip=True) or None if title else None
+
+
 def _vbulletin_username(soup):
     member_username = soup.find(class_='member_username')
     if member_username:
@@ -301,7 +353,16 @@ def _vbulletin_username(soup):
     username_box = soup.find(id='username_box')
     heading = username_box.find('h1') if username_box else None
     if heading:
-        return heading.get_text(' ', strip=True)
+        # the heading also holds the online-status icon/text ("<name> is offline")
+        own = ' '.join(t.strip() for t in heading.find_all(string=True, recursive=False)
+                       if t.strip() and type(t).__name__ == 'NavigableString')
+        return own or heading.get_text(' ', strip=True)
+
+    # vBulletin 3.0-3.6: <td class="tcat">View Profile<span class="normal">: name</span></td>
+    for cell in soup.select('td.tcat span.normal'):
+        name = cell.get_text(' ', strip=True).lstrip(':').strip()
+        if name:
+            return name
     return None
 
 
@@ -2770,6 +2831,10 @@ schemes = {
             'uid': _vbulletin_uid,
             'username': _vbulletin_username,
             'image': lambda x: x.find('span', {'class': 'avatarcontainer'}).find('img').get('src'),
+            'role': _vbulletin_title,
+            'posts_count': _vbulletin_posts,
+            'created_at': lambda x: _vbulletin_dates(x)[0],
+            'latest_activity_at': lambda x: _vbulletin_dates(x)[1],
         }
     },
     'Tumblr (default theme)': {

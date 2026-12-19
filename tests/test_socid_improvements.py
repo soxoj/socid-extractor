@@ -3079,3 +3079,42 @@ def test_discuz_space_fixture():
     assert info['latest_activity_at'] == '2026-12-6 17:54'
 
     assert 'uid' not in extract(page.replace('id="a_sendpm_7"', 'id="a_sendpm_8"'))
+
+
+def test_vbulletin3_profile_stats():
+    """vB3: name is the h1's own text (not the status text or a template comment),
+    title is the h2, posts open the first statistics group, the timed value of the
+    next group is the last activity and the dated one the join date."""
+    page = '''<html>vBulletin<td id="username_box"><h1>Shadow <!-- BEGIN TEMPLATE: x --><span class="smallfont">Shadow is offline</span></h1>
+    <h2>Coder</h2></td><a href="member.php?u=1">x</a><script>var RELPATH = "member.php?u=1";</script>
+    <fieldset class="statistics_group"><ul><li><span class="shade">Всего сообщений:</span> 1,051</li>
+    <li><span class="shade">Сообщений в день:</span> 0.01</li></ul></fieldset>
+    <fieldset class="statistics_group"><ul><li><span class="shade">Последняя активность:</span> 24.05.2026 <span class="time">06:15</span></li>
+    <li><span class="shade">Регистрация:</span> 22.11.2015</li><li><span class="shade">Реферралы:</span> 3</li></ul></fieldset></html>'''
+    info = extract(page)
+    assert info['_extractor'] == 'vBulletinEngine'
+    assert info['uid'] == '1'
+    assert info['username'] == 'Shadow'
+    assert info['role'] == 'Coder'
+    assert info['posts_count'] == '1051'
+    assert info['created_at'] == '22.11.2015'
+    assert info['latest_activity_at'] == '24.05.2026 06:15'
+
+
+def test_vbulletin4_profile_stats():
+    """vB4: stats are dl rows grouped under h5 headings; old vB3.0-3.6 pages name
+    the member in the tcat heading."""
+    page = '''<html>vBulletin<span id="userinfo"><span class="member_username">Brainiac</span><span class="usertitle">Lid</span></span>
+    <div id="view-stats"><h5>Totaal</h5><dl class="blockrow stats"><dt>Totaal aantal reacties</dt><dd> 23</dd></dl>
+    <dl class="blockrow stats"><dt>Berichten per dag</dt><dd> 0,44</dd></dl><h5>Algemeen</h5>
+    <dl class="blockrow stats"><dt>Laatst actief</dt><dd> Vandaag <span class="time">17:20</span></dd></dl>
+    <dl class="blockrow stats"><dt>Lid sinds</dt><dd> 27-10-2026</dd></dl></div></html>'''
+    info = extract(page)
+    assert info['username'] == 'Brainiac'
+    assert info['role'] == 'Lid'
+    assert info['posts_count'] == '23'
+    assert info['created_at'] == '27-10-2026'
+    assert info['latest_activity_at'] == 'Vandaag 17:20'
+
+    old = '<html>vBulletin<table><tr><td class="tcat">Просмотр профиля<span class="normal">: Izzi</span></td></tr></table></html>'
+    assert extract(old)['username'] == 'Izzi'
