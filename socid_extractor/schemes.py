@@ -6464,6 +6464,21 @@ schemes = {
             and '_default_photo.' not in x['photo'] else None,
         },
     },
+    'MyBB get_users API': {
+        'url_hints': ('xmlhttp.php?action=get_users',),
+        'flags': ['[{"uid":"', '"id":"', '"text":"'],
+        'regex': r'^\s*(\[\{"uid":"\d+","id":[\s\S]*\])\s*$',
+        'extract_json': True,
+        'transforms': [
+            json.loads,
+            lambda x: _searched_member(x, 'id'),
+            json.dumps,
+        ],
+        'fields': {
+            'uid': lambda x: x.get('uid'),
+            'username': lambda x: x.get('id'),
+        },
+    },
 }
 
 # -- Plugin loading (must come after the built-in schemes dict is defined) --

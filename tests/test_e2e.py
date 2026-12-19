@@ -2146,3 +2146,11 @@ def test_invision_find_member():
     assert info.get('uid') == '1298'
     assert info.get('username') == 'Maureduh'
     assert info.get('role') == 'Members'
+
+
+def test_mybb_get_users():
+    """MyBB get_users API"""
+    info = extract(parse('https://alfa-power.de/xmlhttp.php?action=get_users&query=admin')[0])
+
+    assert info.get('uid') == '1'
+    assert info.get('username') == 'admin'
