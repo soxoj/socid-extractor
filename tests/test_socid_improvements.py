@@ -6,7 +6,7 @@ Each test documents *what* is verified (see docstrings on test functions and ass
 """
 import json
 
-from socid_extractor.main import extract
+from socid_extractor.main import extract, mutate_url
 from socid_extractor.postprocessor import Gravatar, StripInvalidGravatarUrls
 from socid_extractor.schemes import schemes
 from socid_extractor.utils import (
@@ -2822,6 +2822,263 @@ def test_bunq_me_api_country_code_and_iban_country_can_differ():
     info = extract(_bunq_me_body('NL', 'DE00000000000000000000'))
     assert info.get('country_code') == 'NL'
     assert info.get('iban') == 'DE00000000000000000000'
+
+
+def _github_user_body(extra=''):
+    # shortened api.github.com/users/<login> response; the fields the scheme
+    # reads, in GitHub's own order, with room for the authorized-only tail
+    return (
+        '{\n  "login": "octocat",\n  "id": 583231,\n'
+        '  "avatar_url": "https://avatars.githubusercontent.com/u/583231?v=4",\n'
+        '  "gravatar_id": "",\n  "name": "The Octocat",\n  "company": "@github",\n'
+        '  "blog": "https://github.blog",\n  "location": "San Francisco",\n'
+        '  "bio": "A cat",\n  "twitter_username": "github",\n'
+        '  "public_repos": 8,\n  "public_gists": 8,\n  "followers": 9999,\n'
+        '  "following": 9,\n  "hireable": null,\n'
+        '  "created_at": "2011-01-25T18:44:36Z",\n'
+        '  "gists_url": "https://api.github.com/users/octocat/gists{/gist_id}",\n'
+        '  "received_events_url": "https://api.github.com/users/octocat/received_events"'
+        + extra + '\n}'
+    )
+
+
+def test_github_api_authorized_own_account_response():
+    """An api.github.com user response that carries the authorized-only tail.
+
+    **Check:** asking about the account that owns the token adds seven private
+    fields, the last of them a nested `plan` object. Its closing brace sits on
+    a line of its own, so a non-greedy regex under re.MULTILINE used to cut the
+    JSON short there and the whole page's extraction died on the truncation.
+    """
+    authorized_tail = (
+        ',\n  "private_gists": 1,\n  "total_private_repos": 3,\n'
+        '  "owned_private_repos": 3,\n  "disk_usage": 12345,\n'
+        '  "collaborators": 0,\n  "two_factor_authentication": true,\n'
+        '  "plan": {\n    "name": "free",\n    "space": 976562499,\n'
+        '    "collaborators": 0,\n    "private_repos": 10000\n  }'
+    )
+    public = extract(_github_user_body())
+    authorized = extract(_github_user_body(authorized_tail))
+
+    assert public.get('uid') == '583231'
+    # the private tail must not cost us a single public field
+    assert authorized == public
+
+
+def test_buymeacoffee_api_fixture():
+    """The creator API: identity from data.profile, slug as username, empty strings dropped."""
+    page = json.dumps({'data': {
+        'fk_user_id': 15104, 'project_slug': 'johndoe', 'project_editor_name': 'John Doe',
+        'profile': {'profile_full_name': 'John Doe', 'profile_country': 'GB', 'profile_is_verified': False,
+                    'profile_picture_url': 'https://cdn.buymeacoffee.com/uploads/profile_pictures/a.png'},
+        'attributes': {'created_at': '2023-09-13T10:06:12.000000Z'},
+        'project_description_small': 'Designer', 'project_website': '', 'project_twitter_handle': None,
+        'followers_count': '5', 'posts_count': 0,
+    }})
+    info = extract(page)
+    assert info['_extractor'] == 'BuyMeACoffee API'
+    assert info['uid'] == '15104'
+    assert info['username'] == 'johndoe'
+    assert info['fullname'] == 'John Doe'
+    assert info['country_code'] == 'GB'
+    assert info['follower_count'] == '5'
+    assert info['created_at'] == '2023-09-13T10:06:12.000000Z'
+    assert 'website' not in info and 'twitter_username' not in info
+
+
+def test_buymeacoffee_and_medium_mutations():
+    """Profile URLs are sent to the endpoints that are not behind a challenge."""
+    assert mutate_url('https://buymeacoffee.com/johndoe')[0][0] == 'https://app.buymeacoffee.com/api/creators/slug/johndoe'
+    assert mutate_url('https://medium.com/@lys1n')[0][0] == 'https://medium.com/feed/@lys1n'
+    # the feed URL itself is not mutated again
+    assert not [u for u, _ in mutate_url('https://medium.com/feed/@lys1n') if u.startswith('https://medium.com/feed/')]
+
+
+def test_tweakers_profile_fixture():
+    """Ranking prefixes and Dutch thousands separators are stripped; a profile
+    that was never edited has no updated_at; empty personal fields are left out."""
+    page = '''<title>Jan - Profiel - Tweakers</title>
+    <div class="galleryHeading"><a href="https://tweakers.net/gallery/4242/" class="thumb community">
+    <img src="https://tweakers.net/i/x/u/4242/a.png"></a>
+    <div class="memberInfo"><h1>Jan </h1>
+    <p class="registered">Geregistreerd op 3 maart 2010. </p></div></div>
+    <table class="galleryInnerTable">
+    <tr><td class="title">Woonplaats</td><td>Utrecht</td></tr>
+    <tr><td class="title">Aantal reacties</td><td> <span class="ranking">#817</span>
+      <a href="#">2.585</a> (0,32 per dag) </td></tr>
+    <tr><td class="title">Laatste reactie</td><td>1 januari 2026 09:05</td></tr>
+    </table>'''
+    info = extract(page)
+    assert info['_extractor'] == 'Tweakers profile'
+    assert info['uid'] == '4242'
+    assert info['username'] == 'Jan'
+    assert info['created_at'] == '2010-03-03'
+    assert 'updated_at' not in info
+    assert 'fullname' not in info
+    assert info['location'] == 'Utrecht'
+    assert info['comments_count'] == '2585'
+    assert info['latest_activity_at'] == '2026-01-01 09:05'
+
+
+def test_phpbb_author_search_activity():
+    """An author search adds the latest posts: an older theme keeps the date in a
+    plain <dd>, the hit count may carry a thousands separator, and forum/topic
+    names are unescaped and listed once, in order."""
+    post = '''<dl class="postprofile"> <dt class="author"> <a href="./memberlist.php?mode=viewprofile&amp;u=7">jan</a></dt>
+    <dd>Wed Jan 28, 2009 11:39 pm</dd> <dd>&nbsp;</dd>
+    <dd>Forum: <a href="./viewforum.php?f=3">Q&amp;A</a></dd>
+    <dd>Topic: <a href="./viewtopic.php?f=3&amp;t=9">Hello &quot;world&quot;</a></dd></dl>
+    <div class="postbody"><h3><a href="./viewtopic.php?p=11#p11">Re: Hello</a></h3></div>'''
+    page = ('<body id="phpbb"><h2 class="searchresults-title">Search found 2,643 matches</h2>'
+            + post + post.replace('jan</a></dt>\n    <dd>Wed Jan 28', 'jan</a></dt>\n    <dd>Tue Jan 27'))
+    info = extract(page)
+    assert info['_extractor'] == 'phpBB'
+    assert info['uid'] == '7'
+    assert info['last_posts_count'] == '2'
+    assert info['latest_activity_at'] == 'Wed Jan 28, 2009 11:39 pm'
+    assert info['posts_count'] == '2643'
+    assert info['forums'] == "['Q&A']"
+    assert info['topics'] == '[\'Hello "world"\']'
+
+
+def test_smf_profile_fixture():
+    """SMF labels are localised, so values are read by shape: the posts row is
+    "N (x per day)", an "N/A" registration date is dropped, a hidden last visit
+    leaves only date + local time + language, and on-site links are not socials."""
+    page = '''<div id="basicinfo"><div class="username"><h4>Bob <span class="position">Member</span></h4></div>
+    <img class="avatar" src="https://f.example/avatars/1.png">
+    <ul><li><a href="https://f.example/index.php?action=pm"><span class="main_icons im_on"></span></a></li>
+    <li><a href="https://bob.example/"><span class="main_icons www"></span></a></li>
+    <li><a href="https://github.com/bob"><img src="g.png"></a></li></ul>
+    <a href="https://f.example/index.php?action=profile;area=showposts;u=42">Show posts</a></div>
+    <div id="detailedinfo"><dl class="settings"><dt>Score:</dt><dd>7</dd><dt>Сообщений:</dt><dd>1,726 (0.3 в день)</dd></dl>
+    <dl class="settings noborder"><dt>Дата регистрации:</dt><dd>N/A</dd><dt>Время:</dt><dd>19 декабря 2026, 00:03</dd>
+    <dt>Язык:</dt><dd>Russian</dd></dl></div>'''
+    info = extract(page)
+    assert info['_extractor'] == 'SMF profile'
+    assert info['uid'] == '42'
+    assert info['username'] == 'Bob'
+    assert info['role'] == 'Member'
+    assert info['website'] == 'https://bob.example/'
+    assert info['links'] == "['https://bob.example/', 'https://github.com/bob']"
+    assert info['posts_count'] == '1726'
+    assert 'created_at' not in info
+    assert 'latest_activity_at' not in info
+
+
+def test_invision_find_member_fixture():
+    """findMember lists every name containing the query; the queried member is
+    the one contained in all others. Ids may be numbers; letter avatars and the
+    default photo are not pictures of the member."""
+    body = json.dumps(separators=(',', ':'), obj=[
+        {"id": 1374, "value": "Max", "name": "Max", "extra": "<span style='color:red'>Admins</span>",
+         "photo": "https://f.example/uploads/max.jpg"},
+        {"id": 4095, "value": "BigMaxim", "name": "BigMaxim", "extra": "Members",
+         "photo": "data:image/svg+xml,%3Csvg%3E"},
+    ])
+    info = extract(body)
+    assert info['_extractor'] == 'Invision findMember API'
+    assert info['uid'] == '1374'
+    assert info['username'] == 'Max'
+    assert info['role'] == 'Admins'
+    assert info['image'] == 'https://f.example/uploads/max.jpg'
+
+    other = json.loads(body)[1:]
+    other[0]['photo'] = 'https://f.example/static/resources/core_abc_default_photo.png'
+    info = extract(json.dumps(separators=(',', ':'), obj=other))
+    assert info['username'] == 'BigMaxim'
+    assert 'image' not in info
+
+    # no name is contained in all the others: nobody is picked
+    assert 'username' not in extract(json.dumps(separators=(',', ':'), obj=[
+        {"id": 1, "value": "anna", "name": "anna", "extra": "", "photo": ""},
+        {"id": 2, "value": "bob", "name": "bob", "extra": "", "photo": ""}]))
+
+
+def test_mybb_get_users_fixture():
+    """get_users is a prefix search; the queried member's name is contained in all others."""
+    body = '[{"uid":"76","id":"GroznyBorz","text":"GroznyBorz"},{"uid":"330","id":"GroznyBorzYouTube","text":"GroznyBorzYouTube"}]'
+    info = extract(body)
+    assert info['_extractor'] == 'MyBB get_users API'
+    assert info['uid'] == '76'
+    assert info['username'] == 'GroznyBorz'
+    assert extract('[]') == {}
+
+
+def test_flarum_user_fixture():
+    """Older Flarum builds inline the payload in app.load(...); group names come
+    from the included resources; a page whose document is not a user yields nothing."""
+    doc = {
+        "apiDocument": {
+            "data": {"type": "users", "id": "7", "attributes": {
+                "username": "jan", "displayName": "Jan V", "avatarUrl": "https://f.example/a.png",
+                "joinTime": "2020-01-02T03:04:05+00:00", "commentCount": 12, "discussionCount": 3},
+                "relationships": {"groups": {"data": [{"type": "groups", "id": "4"}]}}},
+            "included": [{"type": "groups", "id": "4", "attributes": {"nameSingular": "Mod"}},
+                         {"type": "groups", "id": "1", "attributes": {"nameSingular": "Admin"}}]}}
+    page = ('<html><script>flarum.core.app.load(' + json.dumps(doc, separators=(',', ':'))
+            + ');flarum.core.app.bootExtensions(flarum.extensions);</script></html>')
+    info = extract(page)
+    assert info['_extractor'] == 'Flarum user'
+    assert info['uid'] == '7'
+    assert info['fullname'] == 'Jan V'
+    assert info['posts_count'] == '12'
+    assert info['topics_count'] == '3'
+    assert info['groups'] == "['Mod']"
+
+    doc['apiDocument']['data'] = {"type": "discussions", "id": "1", "attributes": {}}
+    page = ('<script id="flarum-json-payload" type="application/json">'
+            + json.dumps(doc, separators=(',', ':')) + '</script>"type":"users"')
+    assert extract(page).get('_extractor') != 'Flarum user'
+
+
+def test_xenforo_unrewritten_urls_and_date_order():
+    """A board without URL rewriting links index.php?members/<name>.<id>/ and
+    index.php?search/member&user_id=; a theme may put "Last seen" (<dd dir="auto">)
+    before "Joined" (plain <dd>); a relative avatar is made absolute."""
+    page = '''<html id="XF"><meta property="og:url" content="https://f.example/index.php?members/jan.42/" />
+    <img src="/data/avatars/l/0/42.jpg?1" class="avatar-u42-l">
+    <span class="username" data-user-id="42">Jan</span>
+    <dl><dt>Last seen</dt><dd dir="auto"><time class="u-dt" datetime="2026-10-11T18:51:58+0100">x</time></dd></dl>
+    <dl><dt>Joined</dt><dd><time class="u-dt" datetime="2020-12-11T01:43:17+0000">y</time></dd></dl>
+    <dl><dt>Messages</dt><dd><a href="/index.php?search/member&amp;user_id=42"> 1,172 </a></dd></dl>'''
+    info = extract(page)
+    assert info['_extractor'] == 'XenForo'
+    assert info['uid'] == '42'
+    assert info['username'] == 'jan'
+    assert info['created_at'] == '2020-12-11T01:43:17+0000'
+    assert info['latest_activity_at'] == '2026-10-11T18:51:58+0100'
+    assert info['posts_count'] == '1172'
+    assert info['image'] == 'https://f.example/data/avatars/l/0/42.jpg?1'
+
+
+def test_discuz_space_fixture():
+    """Discuz! labels are localised: the id comes off the send-PM link, counters
+    off the links they wrap, dates are the YYYY-M-D values of #pbbs in order;
+    a page whose links name two members yields nothing."""
+    page = '''<div id="uhd"><a href="home.php?mod=spacecp&amp;ac=friend&amp;op=add&amp;uid=7" id="a_friend_li_7">+</a>
+    <a href="home.php?mod=spacecp&amp;ac=pm&amp;touid=7" id="a_sendpm_7">PM</a>
+    <div class="icn avt"><img src="https://f.example/uc_server/avatar.php?uid=7&size=small" /></div>
+    <h2 class="mt"> jan</h2></div>
+    <a href="home.php?mod=space&amp;uid=7&amp;do=friend&amp;view=me&amp;from=space">好友数 3</a>
+    <a href="home.php?mod=space&uid=7&do=thread&view=me&type=reply&from=space">回帖数 1620</a>
+    <a href="home.php?mod=space&uid=7&do=thread&view=me&type=thread&from=space">主题数 12</a>
+    <a href="home.php?mod=spacecp&amp;ac=usergroup&amp;gid=10">新手上路</a>
+    <ul id="pbbs" class="pf_l"><li><em>在线时间</em>46 小时</li><li><em>注册时间</em>2022-9-24 11:40</li>
+    <li><em>最后访问</em>2026-12-6 17:54</li></ul>'''
+    info = extract(page)
+    assert info['_extractor'] == 'Discuz! space'
+    assert info['uid'] == '7'
+    assert info['username'] == 'jan'
+    assert info['image'] == 'https://f.example/uc_server/avatar.php?uid=7&size=small'
+    assert info['friends_count'] == '3'
+    assert info['replies_count'] == '1620'
+    assert info['topics_count'] == '12'
+    assert info['groups'] == "['新手上路']"
+    assert info['created_at'] == '2022-9-24 11:40'
+    assert info['latest_activity_at'] == '2026-12-6 17:54'
+
+    assert 'uid' not in extract(page.replace('id="a_sendpm_7"', 'id="a_sendpm_8"'))
 
 
 def test_vbulletin3_profile_stats():
