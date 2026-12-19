@@ -273,8 +273,8 @@
 268 | Gitea / Forgejo | [gitea_forgejo](https://github.com/soxoj/socid-extractor/search?q=test_gitea_forgejo) |  |
 269 | bbPress | [bbpress](https://github.com/soxoj/socid-extractor/search?q=test_bbpress) |  |
 270 | BuddyPress | [buddypress](https://github.com/soxoj/socid-extractor/search?q=test_buddypress) |  |
-271 | Vanilla | [vanilla](https://github.com/soxoj/socid-extractor/search?q=test_vanilla), [vanilla_about_panel](https://github.com/soxoj/socid-extractor/search?q=test_vanilla_about_panel) |  |
+271 | Vanilla | [vanilla](https://github.com/soxoj/socid-extractor/search?q=test_vanilla), [vanilla_about_panel](https://github.com/soxoj/socid-extractor/search?q=test_vanilla_about_panel) | requests from GitHub Actions CI servers are blocked |
 272 | BuyMeACoffee API | [buymeacoffee](https://github.com/soxoj/socid-extractor/search?q=test_buymeacoffee) |  |
 273 | Tweakers profile | [tweakers](https://github.com/soxoj/socid-extractor/search?q=test_tweakers) | anti-bot / captcha / rate limiting from the site |
 
-The table has been updated at 2026-12-19 10:44:38.319706 UTC
+The table has been updated at 2026-12-19 10:55:50.555175 UTC
