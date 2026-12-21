@@ -3167,3 +3167,148 @@ def test_scheme_names_are_unique():
             assert not duplicates, f'duplicate scheme names: {duplicates}'
             return
     raise AssertionError('the schemes dict literal was not found in schemes.py')
+
+
+def test_discogs_user_page_fixture():
+    """Discogs user page: counters are read off the link they sit in, the
+    profile_bio items by shape ("Joined on ..." vs. location), staff off the label."""
+    page = '''<link href="https://st.discogs.com/x/dst/css/main.css">
+    <style type="text/css">
+            #user_header {
+                background-image: url('https://i.discogs.com/banner.jpeg');
+            }
+    </style>
+    <section aria-label="User">
+        <div id="user_header" class="image_uploaded image_enabled " data-banner-id="464777" data-username="teo">
+            <a href="/user/teo" class="user_avatar expand-image" data-large-avatar="https://i.discogs.com/avatar.jpeg">
+                <img src="https://i.discogs.com/avatar-small.jpeg" alt="teo" /></a>
+            <div class="profile_username ">
+                <span class="profile_icons"><h1><a href="/user/teo">teo</a></h1>
+                <span class="text_label text_label_staff">Staff</span></span>
+                <span class="real_name" title="Kevin Lewandowski">Kevin Lewandowski</span>
+            </div>
+            <ul role="list" class="profile_sections list_no_style user_profile">
+                <li><a href="/contributions?user=teo">Contributed <small class="facet_count facet_list_count"> 433 </small></a></li>
+                <li><a href="/user/teo/collection?header=1">In Collection <small class="facet_count facet_list_count"> 1,604 </small></a></li>
+                <li><a href="/wantlist?user=teo">In Wantlist <small class="facet_count facet_list_count"> 463 </small></a></li>
+            </ul>
+        </div>
+    </section>
+    <ul class="list_no_style profile_bio">
+        <li>Portland, Oregon, USA</li>
+        <li>Joined on October 12, 2000</li>
+    </ul>
+    <div class="user_content push_down">Discogs founder.<br><br>Help Center.</div>'''
+    info = extract(page)
+    assert info['_extractor'] == 'Discogs user page'
+    assert info['username'] == 'teo'
+    assert info['fullname'] == 'Kevin Lewandowski'
+    assert info['is_employee'] == 'True'
+    assert info['image'] == 'https://i.discogs.com/avatar.jpeg'
+    assert info['image_bg'] == 'https://i.discogs.com/banner.jpeg'
+    assert info['location'] == 'Portland, Oregon, USA'
+    assert info['created_at'] == '2000-10-12 00:00:00 UTC'
+    assert info['bio'] == 'Discogs founder.\nHelp Center.'
+    assert info['discogs_contributions_count'] == '433'
+    assert info['discogs_collection_count'] == '1604'
+    assert info['discogs_wantlist_count'] == '463'
+    assert 'discogs_lists_count' not in info
+
+
+def test_pexels_user_fixture():
+    """Pexels: the profile is props.pageProps.user.attributes of __NEXT_DATA__."""
+    attributes = {
+        'id': 1236348, 'first_name': 'Jessica', 'last_name': 'Wen', 'username': 'Jess',
+        'instagram': 'jesswen', 'twitter': None, 'youtube': 'https://youtube.com/@jess', 'tiktok': None,
+        'website': 'https://jess.example', 'bio': 'Photos.', 'location': 'Toronto',
+        'approved_uploads_last_30_days': 0, 'image_views_all_time': 34670, 'followers_count': 3,
+        'followings_count': 1, 'staff': False, 'photos_count': 4, 'media_count': 5,
+        'avatar': {'small': 'https://images.pexels.com/s.jpeg', 'medium': 'https://images.pexels.com/m.jpeg'},
+    }
+    next_data = json.dumps({'props': {'pageProps': {'user': {'id': '1236348', 'attributes': attributes}}}})
+    page = ('<link rel="canonical" href="https://www.pexels.com/@jess/">'
+            '<script id="__NEXT_DATA__" type="application/json">' + next_data + '</script>')
+    info = extract(page)
+    assert info['_extractor'] == 'Pexels user'
+    assert info['uid'] == '1236348'
+    assert info['username'] == 'Jess'
+    assert info['fullname'] == 'Jessica Wen'
+    assert info['instagram_username'] == 'jesswen'
+    assert info['links'] == "['https://youtube.com/@jess']"
+    assert info['image'] == 'https://images.pexels.com/m.jpeg'
+    assert info['views_count'] == '34670'
+    assert info['posts_count'] == '5'
+    assert 'twitter_username' not in info
+
+
+def test_kickstarter_profile_fixture():
+    """Kickstarter: name from the kickstarter:name meta tag, slug from og:url."""
+    page = '''<meta property="og:url" content="https://www.kickstarter.com/profile/zhovner"/>
+    <meta property="kickstarter:name" content="Pavel Zhovner"/>
+    <div class="NS_users__profile ratio-16-9"><div class="center" id="profile_avatar">
+      <img class="avatar-image" alt="" src="https://i.kickstarter.com/assets/avatar.jpg?width=160" /></div>
+    <div class="profile_bio center mb6"><h2>Pavel Zhovner</h2>
+      <p><span class="backed"> Backed 2 projects </span></p>
+      <div data-badges="[{&quot;name&quot;:&quot;Superbacker&quot;}]" id="react-profile-badges"></div></div></div>'''
+    info = extract(page)
+    assert info['_extractor'] == 'Kickstarter profile'
+    assert info['username'] == 'zhovner'
+    assert info['fullname'] == 'Pavel Zhovner'
+    assert info['image'] == 'https://i.kickstarter.com/assets/avatar.jpg?width=160'
+    assert info['kickstarter_backed_count'] == '2'
+    assert info['badges_list'] == "['Superbacker']"
+
+
+def test_genius_user_fixture():
+    """Genius: the user record is preloaded into a data-preload_data attribute;
+    the site's default avatar and banner are not reported as the user's."""
+    user = {
+        'id': 6206, 'login': 'lenny', 'name': 'lenny', 'about_me_summary': '', 'iq': 34,
+        'avatar': {'medium': {'url': 'https://assets.genius.com/images/default_cover_image.png'}},
+        'header_image_url': 'https://assets.genius.com/images/default_banner.png',
+        'human_readable_role_for_display': 'Editor', 'is_verified': False,
+        'followers_count': 2, 'followed_users_count': 3,
+        'stats': {'annotations_count': 1, 'comments_count': 4, 'forum_posts_count': 5, 'answers_count': 0},
+    }
+    preload = json.dumps({'user': user}).replace('"', '&quot;')
+    page = ('<link href="https://images.genius.com/x.png">'
+            '<preload-content data-preload_data="' + preload + '"></preload-content>'
+            '<div class="profile_identity u-bottom_margin"><h1>@lenny</h1></div>')
+    info = extract(page)
+    assert info['_extractor'] == 'Genius user'
+    assert info['uid'] == '6206'
+    assert info['username'] == 'lenny'
+    assert info['role'] == 'Editor'
+    assert info['reputation'] == '34'
+    assert info['genius_annotations_count'] == '1'
+    assert 'fullname' not in info
+    assert 'image' not in info
+    assert 'image_bg' not in info
+
+
+def test_speedrun_user_fixture():
+    """Speedrun.com: props.pageProps.summary of __NEXT_DATA__; timestamps are
+    {seconds, nanos}, and of the social connections only URLs are kept."""
+    summary = {
+        'user': {'id': 'pj0rkpwj', 'name': '3Tau', 'areaId': 'us/sc', 'pronouns': ['he/him'],
+                 'signedUpAt': {'seconds': 1554519837, 'nanos': 0},
+                 'lastOnlineAt': {'seconds': 1729923987, 'nanos': 0},
+                 'staticAssets': [{'assetType': 'icon', 'path': '/static/user/pj0rkpwj/icon.png'},
+                                  {'assetType': 'image', 'path': '/static/user/pj0rkpwj/image.png?v=1'}]},
+        'userProfile': {'bio': 'hi'},
+        'userStats': {'followers': 1, 'runs': 10, 'commentsPosted': 5, 'threadsCreated': 1},
+        'userSocialConnectionList': [{'networkId': 5, 'value': '3Tau#1462'},
+                                     {'networkId': 31, 'value': 'https://kennethsweezy.com'}],
+    }
+    page = ('<script id="__NEXT_DATA__" type="application/json">'
+            + json.dumps({'props': {'pageProps': {'summary': summary}}}) + '</script>')
+    info = extract(page)
+    assert info['_extractor'] == 'Speedrun.com user'
+    assert info['uid'] == 'pj0rkpwj'
+    assert info['username'] == '3Tau'
+    assert info['image'] == 'https://www.speedrun.com/static/user/pj0rkpwj/image.png?v=1'
+    assert info['created_at'] == '2019-04-06 03:03:57 UTC'
+    assert info['latest_activity_at'] == '2024-10-26 06:26:27 UTC'
+    assert info['speedrun_runs_count'] == '10'
+    assert info['topics_count'] == '1'
+    assert info['links'] == "['https://kennethsweezy.com']"
