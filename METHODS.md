@@ -283,7 +283,7 @@
 278 | Discuz! space | [discuz_space](https://github.com/soxoj/socid-extractor/search?q=test_discuz_space) | requests from GitHub Actions CI servers are blocked |
 279 | phpBB (subsilver2) | [phpbb_subsilver2](https://github.com/soxoj/socid-extractor/search?q=test_phpbb_subsilver2) |  |
 280 | Discogs user page | [discogs_user_page](https://github.com/soxoj/socid-extractor/search?q=test_discogs_user_page) | anti-bot / captcha / rate limiting from the site |
-281 | Bandcamp fan | [bandcamp_fan](https://github.com/soxoj/socid-extractor/search?q=test_bandcamp_fan) |  |
+281 | Bandcamp fan | [bandcamp_fan](https://github.com/soxoj/socid-extractor/search?q=test_bandcamp_fan) | requests from GitHub Actions CI servers are blocked |
 282 | OpenStreetMap user | [openstreetmap_user](https://github.com/soxoj/socid-extractor/search?q=test_openstreetmap_user) |  |
 283 | Pexels user | [pexels_user](https://github.com/soxoj/socid-extractor/search?q=test_pexels_user) | anti-bot / captcha / rate limiting from the site |
 284 | Kickstarter profile | [kickstarter_profile](https://github.com/soxoj/socid-extractor/search?q=test_kickstarter_profile) | anti-bot / captcha / rate limiting from the site |
@@ -304,4 +304,4 @@
 299 | LinkedIn public profile | [linkedin_public_profile](https://github.com/soxoj/socid-extractor/search?q=test_linkedin_public_profile) | anti-bot / captcha / rate limiting from the site |
 300 | Issuu publisher | [issuu_publisher](https://github.com/soxoj/socid-extractor/search?q=test_issuu_publisher), [issuu_publisher_rsc](https://github.com/soxoj/socid-extractor/search?q=test_issuu_publisher_rsc) |  |
 
-The table has been updated at 2026-12-21 07:09:18.285183 UTC
+The table has been updated at 2026-12-21 08:58:03.652494 UTC

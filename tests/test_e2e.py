@@ -2212,6 +2212,10 @@ def test_discogs_user_page():
     assert int(info.get('discogs_collection_count')) > 1000
 
 
+# Bandcamp serves GitHub's runners a page without the fan data (all five
+# jobs on #349 got no uid, each after three reruns); from a residential IP the
+# page has it every time. The fixture test covers the scheme in CI.
+@pytest.mark.github_failed
 def test_bandcamp_fan():
     """Bandcamp fan"""
     info = extract(parse('https://bandcamp.com/alex')[0])

@@ -3312,3 +3312,27 @@ def test_speedrun_user_fixture():
     assert info['speedrun_runs_count'] == '10'
     assert info['topics_count'] == '1'
     assert info['links'] == "['https://kennethsweezy.com']"
+
+
+def test_bandcamp_fan_fixture():
+    """Bandcamp: a fan page carries the profile in the HTML-escaped data-blob of
+    #pagedata; the avatar URL is built from photo.image_id."""
+    blob = json.dumps({
+        'fan_data': {'fan_id': 161, 'username': 'alex', 'name': 'Alex', 'bio': 'Yacht Racht',
+                     'location': 'Sydney, Australia', 'website_url': '', 'photo': {'image_id': 15737555},
+                     'followers_count': 75, 'following_fans_count': 18, 'following_bands_count': 324,
+                     'fav_genre': 'Alternative'},
+        'collection_count': 409,
+    }).replace('"', '&quot;')
+    page = ('<link href="https://s4.bcbits.com/client-bundle/x.css">'
+            '<div id="pagedata" data-blob="' + blob + '"></div>')
+    info = extract(page)
+    assert info['_extractor'] == 'Bandcamp fan'
+    assert info['uid'] == '161'
+    assert info['username'] == 'alex'
+    assert info['location'] == 'Sydney, Australia'
+    assert info['image'] == 'https://f4.bcbits.com/img/0015737555_10.jpg'
+    assert info['following_count'] == '18'
+    assert info['bandcamp_following_artists_count'] == '324'
+    assert info['bandcamp_collection_count'] == '409'
+    assert 'website' not in info
