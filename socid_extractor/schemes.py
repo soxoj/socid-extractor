@@ -1800,12 +1800,17 @@ def _linkedin_person(page):
 
 
 def _issuu_publisher(page):
-    """Issuu's profile (/<name>) streams its data as React Server Components; the
-    publisher object sits, backslash-escaped, in one of the self.__next_f chunks."""
-    raw = _search_group(r'\\"publisher\\":(\{\\"about[\s\S]*?\\"kind\\":\\"\w+\\"\})', page)
+    """Issuu's profile (/<name>) is a Next.js app. The publisher object comes as
+    plain JSON in the React Server Components payload, which is what maigret
+    asks for (it sends `RSC: 1`), and backslash-escaped inside a
+    self.__next_f chunk of the HTML page a browser gets."""
+    raw = _search_group(r'"publisher":(\{"about"[\s\S]*?"kind":"\w+"\})', page)
+    if raw is None:
+        escaped = _search_group(r'\\"publisher\\":(\{\\"about[\s\S]*?\\"kind\\":\\"\w+\\"\})', page)
+        raw = json.loads('"' + escaped + '"') if escaped else None
     if not raw:
         return {}
-    publisher = json.loads(json.loads('"' + raw + '"'))
+    publisher = json.loads(raw)
     if not publisher.get('username'):
         return {}
     social = publisher.get('social') or []
@@ -7549,7 +7554,8 @@ schemes = {
     },
     'Issuu publisher': {
         'url_hints': ('issuu.com/',),
-        'flags': ['self.__next_f', 'issuu', '\\"signupYear\\"'],
+        # bare words, so they match the plain RSC payload and the escaped HTML alike
+        'flags': ['signupYear', 'isAdSafe', 'documentCount'],
         'regex': r'^([\s\S]+)$',
         'extract_json': True,
         'transforms': [_issuu_publisher, json.dumps],

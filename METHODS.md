@@ -302,6 +302,6 @@
 297 | Speedrun.com user | [speedrun_user](https://github.com/soxoj/socid-extractor/search?q=test_speedrun_user) | anti-bot / captcha / rate limiting from the site |
 298 | RubyGems profile | [rubygems_profile](https://github.com/soxoj/socid-extractor/search?q=test_rubygems_profile) |  |
 299 | LinkedIn public profile | [linkedin_public_profile](https://github.com/soxoj/socid-extractor/search?q=test_linkedin_public_profile) | anti-bot / captcha / rate limiting from the site |
-300 | Issuu publisher | [issuu_publisher](https://github.com/soxoj/socid-extractor/search?q=test_issuu_publisher) |  |
+300 | Issuu publisher | [issuu_publisher](https://github.com/soxoj/socid-extractor/search?q=test_issuu_publisher), [issuu_publisher_rsc](https://github.com/soxoj/socid-extractor/search?q=test_issuu_publisher_rsc) |  |
 
-The table has been updated at 2026-12-21 07:07:18.778211 UTC
+The table has been updated at 2026-12-21 07:09:18.285183 UTC

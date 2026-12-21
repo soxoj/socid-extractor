@@ -2419,3 +2419,12 @@ def test_issuu_publisher():
     assert info.get('username') == 'alex'
     assert info.get('fullname') == 'Yong Fan Xie'
     assert info.get('created_at') == '2025'
+
+
+def test_issuu_publisher_rsc():
+    """Issuu publisher"""
+    # maigret asks for the React Server Components payload, not the HTML
+    info = extract(parse('https://issuu.com/alex', headers={'RSC': '1'})[0])
+
+    assert info.get('username') == 'alex'
+    assert info.get('fullname') == 'Yong Fan Xie'
