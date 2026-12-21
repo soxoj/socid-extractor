@@ -3167,3 +3167,40 @@ def test_scheme_names_are_unique():
             assert not duplicates, f'duplicate scheme names: {duplicates}'
             return
     raise AssertionError('the schemes dict literal was not found in schemes.py')
+
+
+def test_parse_sends_the_user_agent_a_scheme_asks_for(monkeypatch):
+    """chess.com's API and Snapchat 403 a browser User-Agent from a
+    non-browser client; parse() sends theirs by default, a caller's wins."""
+    from socid_extractor import main
+    from socid_extractor.schemes import BOT_USER_AGENT
+
+    sent = []
+
+    class Response:
+        text, status_code = '', 200
+
+    monkeypatch.setattr('requests.get', lambda url, headers, **kw: sent.append(headers) or Response())
+
+    for url in ('https://api.chess.com/pub/player/john', 'https://www.snapchat.com/@teamsnapchat',
+                'https://snapchat.com/add/x'):
+        main.parse(url)
+        assert sent[-1]['User-Agent'] == BOT_USER_AGENT, url
+        assert sent[-1]['accept'] == main.HEADERS['accept']
+
+    for url in ('https://www.chess.com/member/john', 'https://notsnapchat.com/@x', 'https://example.com/'):
+        main.parse(url)
+        assert sent[-1]['User-Agent'] == main.HEADERS['User-Agent'], url
+
+    main.parse('https://api.chess.com/pub/player/john', headers={'User-Agent': 'mine'})
+    assert sent[-1]['User-Agent'] == 'mine'
+
+
+def test_chess_com_and_snapchat_mutations_carry_the_user_agent():
+    """maigret fetches the mutated URLs itself, with the mutation's headers."""
+    from socid_extractor.schemes import BOT_USER_AGENT
+
+    for url, target in (('https://www.chess.com/member/john', 'https://api.chess.com/pub/player/john'),
+                        ('https://www.snapchat.com/add/teamsnapchat', 'https://www.snapchat.com/@teamsnapchat')):
+        mutations = [h for u, h in mutate_url(url) if u == target]
+        assert mutations and all(h.get('User-Agent') == BOT_USER_AGENT for h in mutations), url
