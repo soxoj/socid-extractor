@@ -283,4 +283,4 @@
 278 | Discuz! space | [discuz_space](https://github.com/soxoj/socid-extractor/search?q=test_discuz_space) | requests from GitHub Actions CI servers are blocked |
 279 | phpBB (subsilver2) | [phpbb_subsilver2](https://github.com/soxoj/socid-extractor/search?q=test_phpbb_subsilver2) |  |
 
-The table has been updated at 2026-12-19 11:56:06.797497 UTC
+The table has been updated at 2026-12-21 20:11:59.102102 UTC
