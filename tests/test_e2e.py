@@ -2141,7 +2141,8 @@ def test_smf_profile():
 
 def test_invision_find_member():
     """Invision findMember API"""
-    info = extract(parse('https://www.escaped.net/index.php?app=core&module=system&controller=ajax&do=findMember&input=Maureduh')[0])
+    url = 'https://www.escaped.net/index.php?app=core&module=system&controller=ajax&do=findMember&input=Maureduh'
+    info = extract(parse(url)[0], request_url=url)
 
     assert info.get('uid') == '1298'
     assert info.get('username') == 'Maureduh'
@@ -2155,7 +2156,8 @@ def test_invision_find_member():
 @pytest.mark.github_failed
 def test_mybb_get_users():
     """MyBB get_users API"""
-    info = extract(parse('https://alfa-power.de/xmlhttp.php?action=get_users&query=admin')[0])
+    url = 'https://alfa-power.de/xmlhttp.php?action=get_users&query=admin'
+    info = extract(parse(url)[0], request_url=url)
 
     assert info.get('uid') == '1'
     assert info.get('username') == 'admin'
