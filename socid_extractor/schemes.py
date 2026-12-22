@@ -585,17 +585,26 @@ def _smf_website(soup):
     return None
 
 
-def _searched_member(data, name_key):
+def _searched_member(page, request_url, name_key, query_param):
     """Member-name autocomplete endpoints (Invision findMember, MyBB get_users)
     list every member whose name starts with (on some boards: contains) the
-    query. The answer does not say what was asked, but the member asked for is
-    the one whose name is contained in all the others."""
-    members = [m for m in data if isinstance(m, dict) and m.get(name_key)] if isinstance(data, list) else []
-    for m in members:
-        name = str(m[name_key]).lower()
-        if all(name in str(o[name_key]).lower() for o in members):
-            return m
-    return {}
+    query, and the answer does not say what was asked. Only the request URL
+    does, so return the member whose name is the query, compared case-blind,
+    or nothing: a near match would hand out somebody else's id."""
+    try:
+        data = json.loads(page)
+    except ValueError:
+        return '{}'
+    wanted = parse_qs(urlparse(request_url or '').query).get(query_param, [None])[0]
+    if not wanted or not isinstance(data, list):
+        return '{}'
+    wanted = html.unescape(wanted).strip().casefold()
+    for member in data:
+        if not isinstance(member, dict) or not isinstance(member.get(name_key), str):
+            continue
+        if html.unescape(member[name_key]).strip().casefold() == wanted:
+            return json.dumps(member)
+    return '{}'
 
 
 def _flarum_page_user(page):
@@ -7214,10 +7223,9 @@ schemes = {
         # the id is a string in IPS 4.x and a number in later versions
         'regex': r'^\s*(\[\{"id":"?\d+"?,"value":[\s\S]*\])\s*$',
         'extract_json': True,
+        'transform_needs_url': True,
         'transforms': [
-            json.loads,
-            lambda x: _searched_member(x, 'value'),
-            json.dumps,
+            lambda x, url: _searched_member(x, url, 'value', 'input'),
         ],
         'fields': {
             'uid': lambda x: str(x['id']) if x.get('id') is not None else None,
@@ -7233,10 +7241,9 @@ schemes = {
         'flags': ['[{"uid":"', '"id":"', '"text":"'],
         'regex': r'^\s*(\[\{"uid":"\d+","id":[\s\S]*\])\s*$',
         'extract_json': True,
+        'transform_needs_url': True,
         'transforms': [
-            json.loads,
-            lambda x: _searched_member(x, 'id'),
-            json.dumps,
+            lambda x, url: _searched_member(x, url, 'id', 'query'),
         ],
         'fields': {
             'uid': lambda x: x.get('uid'),

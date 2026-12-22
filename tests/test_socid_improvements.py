@@ -2966,17 +2966,21 @@ def test_smf_profile_fixture():
     assert 'latest_activity_at' not in info
 
 
+INVISION_FIND = 'https://f.example/index.php?app=core&module=system&controller=ajax&do=findMember&input='
+MYBB_GET_USERS = 'https://f.example/xmlhttp.php?action=get_users&query='
+
+
 def test_invision_find_member_fixture():
     """findMember lists every name containing the query; the queried member is
-    the one contained in all others. Ids may be numbers; letter avatars and the
-    default photo are not pictures of the member."""
+    the one whose name is the query, read from the request URL. Ids may be
+    numbers; letter avatars and the default photo are not pictures of the member."""
     body = json.dumps(separators=(',', ':'), obj=[
         {"id": 1374, "value": "Max", "name": "Max", "extra": "<span style='color:red'>Admins</span>",
          "photo": "https://f.example/uploads/max.jpg"},
         {"id": 4095, "value": "BigMaxim", "name": "BigMaxim", "extra": "Members",
          "photo": "data:image/svg+xml,%3Csvg%3E"},
     ])
-    info = extract(body)
+    info = extract(body, request_url=INVISION_FIND + 'max')
     assert info['_extractor'] == 'Invision findMember API'
     assert info['uid'] == '1374'
     assert info['username'] == 'Max'
@@ -2985,24 +2989,50 @@ def test_invision_find_member_fixture():
 
     other = json.loads(body)[1:]
     other[0]['photo'] = 'https://f.example/static/resources/core_abc_default_photo.png'
-    info = extract(json.dumps(separators=(',', ':'), obj=other))
+    info = extract(json.dumps(separators=(',', ':'), obj=other), request_url=INVISION_FIND + 'BigMaxim')
     assert info['username'] == 'BigMaxim'
     assert 'image' not in info
 
-    # no name is contained in all the others: nobody is picked
-    assert 'username' not in extract(json.dumps(separators=(',', ':'), obj=[
-        {"id": 1, "value": "anna", "name": "anna", "extra": "", "photo": ""},
-        {"id": 2, "value": "bob", "name": "bob", "extra": "", "photo": ""}]))
+
+def test_invision_find_member_only_exact_match():
+    """A prefix or substring match is somebody else: return nothing, and
+    nothing either without the URL that says what was asked."""
+    body = json.dumps(separators=(',', ':'), obj=[
+        {"id": 1, "value": "admin", "name": "admin", "extra": "", "photo": ""},
+        {"id": 2, "value": "administrator", "name": "administrator", "extra": "", "photo": ""}])
+    assert extract(body, request_url=INVISION_FIND + 'adm') == {}
+    assert extract(body) == {}
+    assert extract(body, request_url='https://f.example/no-query') == {}
+    assert extract(body, request_url=INVISION_FIND + 'ADMIN')['uid'] == '1'
 
 
 def test_mybb_get_users_fixture():
-    """get_users is a prefix search; the queried member's name is contained in all others."""
+    """get_users is a prefix search; the queried member is the one whose name is the query."""
     body = '[{"uid":"76","id":"GroznyBorz","text":"GroznyBorz"},{"uid":"330","id":"GroznyBorzYouTube","text":"GroznyBorzYouTube"}]'
-    info = extract(body)
+    info = extract(body, request_url=MYBB_GET_USERS + 'groznyborz')
     assert info['_extractor'] == 'MyBB get_users API'
     assert info['uid'] == '76'
     assert info['username'] == 'GroznyBorz'
-    assert extract('[]') == {}
+    assert extract(body, request_url=MYBB_GET_USERS + 'GroznyBorzYouTube')['uid'] == '330'
+    assert extract('[]', request_url=MYBB_GET_USERS + 'x') == {}
+
+
+def test_mybb_get_users_only_exact_match():
+    body = '[{"uid":"1","id":"admin","text":"admin"},{"uid":"2","id":"administrator","text":"administrator"}]'
+    assert extract(body, request_url=MYBB_GET_USERS + 'adm') == {}
+    assert extract(body) == {}
+    assert extract(body, request_url=MYBB_GET_USERS + 'Big+Admin') == {}
+    spaced = '[{"uid":"9","id":"Big Admin","text":"Big Admin"}]'
+    assert extract(spaced, request_url=MYBB_GET_USERS + 'big+admin')['uid'] == '9'
+
+
+def test_mybb_get_users_ignores_other_select2_answers():
+    """The flags are generic select2 keys. A plain select2 list has no uid and
+    fails the anchored regex; one with a uid but a numeric id passes it, and
+    the exact-name check is what keeps a stranger's id out."""
+    url = MYBB_GET_USERS + 'admin'
+    assert 'uid' not in extract('[{"id":"admin","text":"admin"},{"id":"administrator","text":"administrator"}]', request_url=url)
+    assert 'uid' not in extract('[{"uid":"5","id":"5","text":"admin"}]', request_url=url)
 
 
 def test_flarum_user_fixture():

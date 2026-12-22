@@ -305,3 +305,4 @@
 300 | Issuu publisher | [issuu_publisher](https://github.com/soxoj/socid-extractor/search?q=test_issuu_publisher), [issuu_publisher_rsc](https://github.com/soxoj/socid-extractor/search?q=test_issuu_publisher_rsc) |  |
 
 The table has been updated at 2026-12-22 20:27:11.290646 UTC
+The table has been updated at 2026-12-21 20:11:59.102102 UTC
