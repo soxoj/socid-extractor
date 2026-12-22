@@ -3197,3 +3197,18 @@ def test_scheme_names_are_unique():
             assert not duplicates, f'duplicate scheme names: {duplicates}'
             return
     raise AssertionError('the schemes dict literal was not found in schemes.py')
+
+
+def test_xenforo_username_without_title_or_badge():
+    """The member title in the next blurb and a badge inside the username
+    element stay out of the name; styling wrappers are skipped."""
+    head = '<meta property="og:url" content="https://f.example/members/jan.42/" /><div data-user-id="42"></div>'
+    link = ('<h1 class="memberHeader-name"><a href="/members/jan.42/" class="username" dir="auto">Jan</a></h1>'
+            '<div class="memberHeader-blurb"><span class="userTitle">New member</span></div>')
+    badge = ('<h1 class="memberHeader-name"><span class="username " data-user-id="42">jan'
+             '<span class="hh-emailVerified" title="verified">&#10003;</span></span></h1>')
+    styled = ('<h1 class="memberHeader-name"><span class="username" data-user-id="42">'
+              '<span class="username--style3">Jan &amp; co</span></span></h1>')
+    assert extract(head + link)['username'] == 'Jan'
+    assert extract(head + badge)['username'] == 'jan'
+    assert extract(head + styled)['username'] == 'Jan & co'

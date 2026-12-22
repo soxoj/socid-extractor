@@ -474,8 +474,15 @@ def _xenforo_profile(page):
 
     # og:url carries the URL slug, which XenForo lower-cases and strips of
     # punctuation; the member header shows the name as the member wrote it
-    shown = find(r'class="memberHeader-name"[\s\S]*?class="username[^"]*"[^>]*>([\s\S]*?)</span>\s*(?:</span>|<)')
-    shown = html.unescape(re.sub(r'<[^>]+>', '', shown)).strip() if shown else None
+    # The name sits in an <a> or <span> with class "username". Themes wrap it
+    # in styling spans, and some add a badge inside the same element (a
+    # verified tick); the member title follows in a separate blurb. So skip
+    # the opening wrappers and keep only the name's own text.
+    shown = re.search(
+        r'class="memberHeader-name"[\s\S]*?<(a|span)\b[^>]*class="username[^"]*"[^>]*>([\s\S]*?)</\1>', page)
+    if shown:
+        inner = re.sub(r'^(?:\s*<(?!/)[^>]+>)+', '', shown.group(2))
+        shown = html.unescape(inner.split('<')[0]).strip() or None
     if shown:
         username = shown
 
