@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+* New schemes for Dutch sites: Partyflock, YouNow (broadcast info API), Newsifier (AjaxShowtime, F1Maximaal, InDeLeiderstrui, Dartsnieuws) and the Pepper deal sites (Pepper NL, mydealz, hotukdeals, dealabs, Chollometro, Promodescuentos, Pepper PL, Preisjaeger, Pepperdeals).
 * Allow `python-dateutil` 4.x.
 
 ## [0.1.2] - 2026-11-20

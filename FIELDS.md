@@ -133,6 +133,8 @@ bunq_invite_username  # bunq's own invite handle, either generated
                       # (FirstnameColourAnimal12) or initials + surname
 tweakers_karma_status # Tweakers, the rank its karma earns ("Karmastatus")
 tweakers_subscription # Tweakers, the paid plan shown on the profile ("Abonnement")
+partyflock_events_count # Partyflock, parties the member marked as visited
+pepper_deals_count    # Pepper (mydealz, hotukdeals, dealabs, ...), deals the member posted
 
 # Wrong -- should use standard names:
 xvideos_user_id       # -> uid
