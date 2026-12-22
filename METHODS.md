@@ -288,14 +288,14 @@
 283 | Pexels user | [pexels_user](https://github.com/soxoj/socid-extractor/search?q=test_pexels_user) | anti-bot / captcha / rate limiting from the site |
 284 | Kickstarter profile | [kickstarter_profile](https://github.com/soxoj/socid-extractor/search?q=test_kickstarter_profile) | anti-bot / captcha / rate limiting from the site |
 285 | DigitalOcean Community profile | [digitalocean_community_profile](https://github.com/soxoj/socid-extractor/search?q=test_digitalocean_community_profile) |  |
-286 | Figma Community profile | [figma_community_profile](https://github.com/soxoj/socid-extractor/search?q=test_figma_community_profile) |  |
+286 | Figma Community profile | [figma_community_organization](https://github.com/soxoj/socid-extractor/search?q=test_figma_community_organization), [figma_community_profile](https://github.com/soxoj/socid-extractor/search?q=test_figma_community_profile) |  |
 287 | DEV Community profile | [dev_community_profile](https://github.com/soxoj/socid-extractor/search?q=test_dev_community_profile) |  |
 288 | Strava athlete | [strava_athlete](https://github.com/soxoj/socid-extractor/search?q=test_strava_athlete) |  |
 289 | note profile | [note_profile](https://github.com/soxoj/socid-extractor/search?q=test_note_profile) |  |
 290 | Ultimate Guitar profile | [ultimate_guitar_profile](https://github.com/soxoj/socid-extractor/search?q=test_ultimate_guitar_profile) |  |
 291 | Laracasts profile | [laracasts_profile](https://github.com/soxoj/socid-extractor/search?q=test_laracasts_profile) |  |
 292 | Genius user | [genius_user](https://github.com/soxoj/socid-extractor/search?q=test_genius_user) | anti-bot / captcha / rate limiting from the site |
-293 | Speaker Deck profile | [speaker_deck_profile](https://github.com/soxoj/socid-extractor/search?q=test_speaker_deck_profile) |  |
+293 | Speaker Deck profile | [speaker_deck_profile](https://github.com/soxoj/socid-extractor/search?q=test_speaker_deck_profile), [speaker_deck_profile_pro](https://github.com/soxoj/socid-extractor/search?q=test_speaker_deck_profile_pro) |  |
 294 | HackerOne profile | [hackerone_profile](https://github.com/soxoj/socid-extractor/search?q=test_hackerone_profile) |  |
 295 | crates.io user API | [crates_io_user_api](https://github.com/soxoj/socid-extractor/search?q=test_crates_io_user_api), [crates_io_user_mutation](https://github.com/soxoj/socid-extractor/search?q=test_crates_io_user_mutation) |  |
 296 | MusicBrainz editor | [musicbrainz_editor](https://github.com/soxoj/socid-extractor/search?q=test_musicbrainz_editor) |  |
@@ -304,4 +304,4 @@
 299 | LinkedIn public profile | [linkedin_public_profile](https://github.com/soxoj/socid-extractor/search?q=test_linkedin_public_profile) | anti-bot / captcha / rate limiting from the site |
 300 | Issuu publisher | [issuu_publisher](https://github.com/soxoj/socid-extractor/search?q=test_issuu_publisher), [issuu_publisher_rsc](https://github.com/soxoj/socid-extractor/search?q=test_issuu_publisher_rsc) |  |
 
-The table has been updated at 2026-12-21 08:58:03.652494 UTC
+The table has been updated at 2026-12-22 20:27:11.290646 UTC

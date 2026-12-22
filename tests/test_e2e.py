@@ -2279,6 +2279,18 @@ def test_figma_community_profile():
     assert info.get('username') == 'alex'
     assert info.get('fullname') == 'Alex Carr'
     assert 'https://aacarr.com/' in info.get('links')
+    assert info.get('is_organization') == 'False'
+
+
+def test_figma_community_organization():
+    """Figma Community profile"""
+    # organisations are an Organization in the ld+json, not a Person
+    info = extract(parse('https://www.figma.com/@figma')[0])
+
+    assert info.get('uid') == '2480257'
+    assert info.get('username') == 'figma'
+    assert info.get('fullname') == 'Figma Community'
+    assert info.get('is_organization') == 'True'
 
 
 def test_dev_community_profile():
@@ -2350,6 +2362,18 @@ def test_speaker_deck_profile():
     assert info.get('username') == 'alex'
     assert info.get('fullname') == 'Alex Gaynor'
     assert int(info.get('posts_count')) >= 23
+    assert info.get('is_pro') == 'False'
+
+
+def test_speaker_deck_profile_pro():
+    """Speaker Deck profile"""
+    # PRO accounts carry a badge in front of the username
+    info = extract(parse('https://speakerdeck.com/jnunemaker')[0])
+
+    assert info.get('username') == 'jnunemaker'
+    assert info.get('fullname') == 'John Nunemaker'
+    assert info.get('is_pro') == 'True'
+    assert int(info.get('posts_count')) >= 32
 
 
 def test_hackerone_profile():

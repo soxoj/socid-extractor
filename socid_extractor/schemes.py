@@ -1513,12 +1513,15 @@ def _figma_profile(page):
         return {}
     links = _ld_same_as(person)
     return {
-        'uid': _search_group(r'figma\.com(?:&#47;|/)community(?:&#47;|/)profile(?:&#47;|/)(\d+)', page),
+        # the profile's own share image; other profiles linked from the page do not set og:image
+        'uid': _search_group(
+            r'property="og:image" content="[^"]*?figma\.com(?:&#47;|/)community(?:&#47;|/)profile(?:&#47;|/)(\d+)', page),
         'username': person.get('alternateName'),
         'fullname': person.get('name'),
         'bio': person.get('description'),
         'image': _ld_image(person),
         'links': links or None,
+        'is_organization': person.get('@type') == 'Organization',
     }
 
 
@@ -1666,7 +1669,10 @@ def _speakerdeck_profile(page):
     header = _search_group(r'(<h1>[\s\S]*?</ul>\s*</div>\s*</div>\s*</div>)', page)
     if not header:
         return {}
-    username = _search_group(r'<div class="col col-12 col-md-auto mb-3 mb-lg-0">([^<]+)</div>', header)
+    name_cell = _search_group(r'<div class="col col-12 col-md-auto mb-3 mb-lg-0">([\s\S]*?)</div>', header) or ''
+    # PRO accounts carry a badge in front of the name
+    is_pro = 'badge-pro' in name_cell
+    username = _strip_tags(re.sub(r'<span class="badge[^"]*">[\s\S]*?</span>', '', name_cell))
     if not username:
         return {}
 
@@ -1675,8 +1681,9 @@ def _speakerdeck_profile(page):
 
     details = _search_group(r'<div class="profile-details">([\s\S]*?)</div>', page) or ''
     return {
-        'username': username.strip(),
+        'username': username,
         'fullname': _strip_tags(_search_group(r'<h1>([\s\S]*?)</h1>', header)),
+        'is_pro': is_pro,
         'image': _search_group(r'<img [^>]*class="avatar avatar-lg"[^>]*src="([^"]+)"', page),
         'bio': _strip_tags(_search_group(r'<div class="profile-bio[^"]*">([\s\S]*?)</div>', page)),
         'website': _search_group(r'<a [^>]*href="(https?://[^"]+)"', details),
@@ -7420,12 +7427,14 @@ schemes = {
     },
     'Figma Community profile': {
         'url_hints': ('figma.com/@',),
-        'flags': ['"ProfilePage"', 'figma.com/@', '#person"'],
+        # people are a #person, organisations (@figma) an #organization; both
+        # pages hang off the community site node
+        'flags': ['"ProfilePage"', 'figma.com/@', 'figma.com/community#website'],
         'regex': r'^([\s\S]+)$',
         'extract_json': True,
         'transforms': [_figma_profile, json.dumps],
         'fields': {k: (lambda k: lambda x: x.get(k))(k) for k in (
-            'uid', 'username', 'fullname', 'bio', 'image', 'links')},
+            'uid', 'username', 'fullname', 'bio', 'image', 'links', 'is_organization')},
     },
     'DEV Community profile': {
         'url_hints': ('dev.to/',),
@@ -7489,7 +7498,8 @@ schemes = {
         'extract_json': True,
         'transforms': [_speakerdeck_profile, json.dumps],
         'fields': {k: (lambda k: lambda x: x.get(k))(k) for k in (
-            'username', 'fullname', 'image', 'bio', 'website', 'posts_count', 'following_count', 'follower_count', 'favorites_count')},
+            'username', 'fullname', 'is_pro', 'image', 'bio', 'website', 'posts_count', 'following_count', 'follower_count',
+            'favorites_count')},
     },
     'HackerOne profile': {
         'url_hints': ('hackerone.com/',),
