@@ -282,5 +282,6 @@
 277 | Flarum user | [flarum_user](https://github.com/soxoj/socid-extractor/search?q=test_flarum_user) |  |
 278 | Discuz! space | [discuz_space](https://github.com/soxoj/socid-extractor/search?q=test_discuz_space) | requests from GitHub Actions CI servers are blocked |
 279 | phpBB (subsilver2) | [phpbb_subsilver2](https://github.com/soxoj/socid-extractor/search?q=test_phpbb_subsilver2) |  |
+280 | Vinted member search | [vinted_member_search](https://github.com/soxoj/socid-extractor/search?q=test_vinted_member_search) |  |
 
-The table has been updated at 2026-12-21 20:11:59.102102 UTC
+The table has been updated at 2026-12-23 09:47:38.601799 UTC

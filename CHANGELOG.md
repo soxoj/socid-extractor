@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+* New scheme for Vinted's member search (all country sites): member id, login, business name, avatar, rating, review count and profile link, for the result whose login is the searched name.
 * Allow `python-dateutil` 4.x.
 
 ## [0.1.2] - 2026-11-20

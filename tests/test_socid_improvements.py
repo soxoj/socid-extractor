@@ -3197,3 +3197,35 @@ def test_scheme_names_are_unique():
             assert not duplicates, f'duplicate scheme names: {duplicates}'
             return
     raise AssertionError('the schemes dict literal was not found in schemes.py')
+
+
+def _vinted_search_page(searched, users):
+    payload = json.dumps('29:' + json.dumps(['$', '$Le4', None, {'data': {'users': users}}], separators=(',', ':')))
+    return ('<link rel="canonical" href="https://www.vinted.nl/member/general/search"/>'
+            '<input id="search_text" data-testid="search-text--input" name="search_text" value="%s"/>'
+            '<script>self.__next_f.push([1,%s])</script>' % (searched, payload))
+
+
+def test_vinted_member_search_takes_exact_login():
+    """The search matches by prefix; only the searched login is read, whatever its case."""
+    users = [
+        {'id': 11, 'login': 'jansen', 'photoUrl': None, 'feedbackReputation': 1, 'feedbackCount': 3,
+         'isBusiness': False, 'businessAccountName': '$undefined'},
+        {'id': 12, 'login': 'Jan', 'photoUrl': 'https://images1.vinted.net/t/x.jpeg', 'feedbackReputation': 0.96,
+         'feedbackCount': 25, 'isBusiness': True, 'businessAccountName': 'Jan Tweedehands'},
+    ]
+    info = extract(_vinted_search_page('jan', users))
+    assert info['_extractor'] == 'Vinted member search'
+    assert info['uid'] == '12'
+    assert info['username'] == 'Jan'
+    assert info['fullname'] == 'Jan Tweedehands'
+    assert info['rating'] == '4.8'
+    assert info['reviews_count'] == '25'
+    assert info['url'] == 'https://www.vinted.nl/member/12'
+
+
+def test_vinted_member_search_without_exact_login():
+    users = [{'id': 11, 'login': 'jansen', 'feedbackReputation': 1, 'feedbackCount': 3,
+              'isBusiness': False, 'businessAccountName': '$undefined'}]
+    assert extract(_vinted_search_page('jan', users)) == {}
+    assert extract(_vinted_search_page('jan', [])) == {}

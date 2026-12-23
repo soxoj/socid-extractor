@@ -2195,3 +2195,13 @@ def test_phpbb_subsilver2():
     assert info.get('uid') == '7'
     assert info.get('username') == 'Bionic'
     assert info.get('role') == 'Site Admin'
+
+
+def test_vinted_member_search():
+    """Vinted member search"""
+    info = extract(parse('https://www.vinted.co.uk/member/general/search?search_text=second_bloom')[0])
+
+    assert info.get('uid') == '130465473'
+    assert info.get('username') == 'second_bloom'
+    assert info.get('is_business') == 'True'
+    assert info.get('url') == 'https://www.vinted.co.uk/member/130465473'
