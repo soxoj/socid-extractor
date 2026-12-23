@@ -7878,6 +7878,7 @@ schemes = {
         'username': lambda x: x['campsite'].get('username') or x['campsite'].get('slug'),
         'fullname': lambda x: x['user'].get('first_name'),
         'links': lambda x: _http_links(*(i.get('url') for i in x['links'] + x['socialAccounts'])),
+        'email': lambda x: next((i['url'] for i in x['socialAccounts'] if i.get('type') == 'email'), None),
         'created_at': lambda x: x['campsite'].get('created_at'),
     }),
     '8a.nu': _object_scheme('8a.nu', ['__NUXT_DATA__', 'eightAId', 'userSlug'], _nuxt_object('eightAId', 'userSlug', 'totalFollowers'), {

@@ -318,7 +318,7 @@
 313 | Hardcover | [hardcover](https://github.com/soxoj/socid-extractor/search?q=test_hardcover) | Cloudflare refuses the requests client (403); maigret gets the page |
 314 | SavvyCal | [savvycal](https://github.com/soxoj/socid-extractor/search?q=test_savvycal) |  |
 315 | StackBlitz | [stackblitz](https://github.com/soxoj/socid-extractor/search?q=test_stackblitz) |  |
-316 | Campsite | [campsite](https://github.com/soxoj/socid-extractor/search?q=test_campsite) |  |
+316 | Campsite | [campsite](https://github.com/soxoj/socid-extractor/search?q=test_campsite) | requests from GitHub Actions CI servers are blocked |
 317 | 8a.nu | [8a_nu](https://github.com/soxoj/socid-extractor/search?q=test_8a_nu) | Cloudflare refuses the requests client (403); maigret gets the page |
 318 | Petje af | [petje_af](https://github.com/soxoj/socid-extractor/search?q=test_petje_af) |  |
 319 | Medal | [medal](https://github.com/soxoj/socid-extractor/search?q=test_medal) |  |
@@ -368,4 +368,4 @@
 363 | LinkedIn public profile | [linkedin_public_profile](https://github.com/soxoj/socid-extractor/search?q=test_linkedin_public_profile) | anti-bot / captcha / rate limiting from the site |
 364 | Issuu publisher | [issuu_publisher](https://github.com/soxoj/socid-extractor/search?q=test_issuu_publisher), [issuu_publisher_rsc](https://github.com/soxoj/socid-extractor/search?q=test_issuu_publisher_rsc) |  |
 
-The table has been updated at 2026-12-23 13:50:38.877988 UTC
+The table has been updated at 2026-12-23 13:55:12.562410 UTC

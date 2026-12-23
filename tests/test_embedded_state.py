@@ -110,3 +110,12 @@ def test_guns_lol():
     assert info['github_username'] == 'jo-example' and info['instagram_username'] == 'jo.example'
     assert info['links'] == "['https://github.com/jo-example']"
     assert info['created_at'] == '2023-11-14 22:13:20 UTC'
+
+
+def test_campsite_social_accounts():
+    table = [{'campsite': 1, 'user': 4, 'links': 6, 'socialAccounts': 7}, {'_id': 2, 'username': 3}, {'$oid': 3}, 'jo',
+             {'first_name': 5}, 'Jo', [], [8, 11], {'type': 9, 'url': 10}, 'email', 'jo@example.org',
+             {'type': 12, 'url': 13}, 'instagram', 'https://instagram.com/jo']
+    info = extract(f'cdn.campsite.bio <script id="__NUXT_DATA__">{json.dumps(table)}</script>')
+    assert info['email'] == 'jo@example.org'
+    assert info['links'] == "['https://instagram.com/jo']"

@@ -2483,6 +2483,10 @@ def test_stackblitz():
     assert info.get('username') == 'blue'
 
 
+# Failed on all five GitHub runners on #357 (23.12.2026, each after three
+# reruns) after passing there an hour earlier; our own machine gets the profile
+# every time.
+@pytest.mark.github_failed
 def test_campsite():
     """Campsite"""
     info = extract(parse('https://campsite.bio/blue')[0])
