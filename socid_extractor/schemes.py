@@ -6836,7 +6836,7 @@ schemes = {
     },
     'Partyflock user': {
         'url_hints': ('partyflock.nl',),
-        'flags': ['partyflock', '<h1 itemprop="name"', 'evenementen bezocht'],
+        'flags': ['partyflock', '<h1 itemprop="name"', 'class="field">Lid sinds'],
         'regex': r'^([\s\S]+)$',
         'extract_json': True,
         'transforms': [

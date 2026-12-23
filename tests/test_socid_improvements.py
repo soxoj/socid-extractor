@@ -3218,6 +3218,17 @@ def test_partyflock_user_fixture():
     assert info['partyflock_events_count'] == '7'
 
 
+def test_partyflock_user_without_events():
+    """The events row is only there for members who attended one."""
+    page = '''<img src="https://static.partyflock.nl/logo.png" />
+    <h1 itemprop="name" class="nowrap"><a rel="me" href="/user/43:Piet">Piet</a></h1>
+    <tr><td class="field">Lid sinds</td><td>3 maart 2010 08:15</td></tr>'''
+    info = extract(page)
+    assert info['uid'] == '43'
+    assert info['created_at'] == '2010-03-03 08:15'
+    assert 'partyflock_events_count' not in info
+
+
 def test_newsifier_user_fixture():
     """The id comes from the member's own comment; a member without comments
     still gives the name from the ProfilePage block."""
