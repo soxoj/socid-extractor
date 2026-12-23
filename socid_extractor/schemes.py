@@ -3593,6 +3593,9 @@ schemes = {
     },
     'Chess.com API': {
         'url_hints': ('chess.com', 'api.chess.com'),
+        # Cloudflare challenges a browser User-Agent sent by a non-browser client
+        'request_hosts': ('api.chess.com',),
+        'request_headers': {'User-Agent': BOT_USER_AGENT},
         'flags': ['"player_id"', '"username"', '"status"'],
         'regex': r'^({[\S\s]+})$',
         'extract_json': True,
@@ -3600,6 +3603,7 @@ schemes = {
             {
                 'from': r'https?://(www\.)?chess\.com/member/(?P<username>[^/]+)/?.*',
                 'to': 'https://api.chess.com/pub/player/{username}',
+                'headers': {'User-Agent': BOT_USER_AGENT},
             },
         ],
         'fields': {
@@ -4022,6 +4026,7 @@ schemes = {
         'url_mutations': [{
             'from': r'https?://(?:www\.)?chess\.com/member/(?P<username>[^/?#]+)',
             'to': 'https://api.chess.com/pub/player/{username}',
+            'headers': {'User-Agent': BOT_USER_AGENT},
         }],
     },
     'Roblox HTML': {
@@ -4444,6 +4449,9 @@ schemes = {
     },
     'Snapchat': {
         'url_hints': ('snapchat.com',),
+        # a browser User-Agent from a non-browser client gets a bare 403
+        'request_hosts': ('snapchat.com',),
+        'request_headers': {'User-Agent': BOT_USER_AGENT},
         # Not '@type":"ProfilePage' alone: schema.org is generic, the profile URL is
         # not. (The snapcode, the earlier second flag, is no longer on the page.)
         'flags': ['ProfilePage', 'www.snapchat.com/@'],
@@ -4461,6 +4469,7 @@ schemes = {
         'url_mutations': [{
             'from': r'https?://(?:www\.)?snapchat\.com/add/(?P<username>[^/?#]+)',
             'to': 'https://www.snapchat.com/@{username}',
+            'headers': {'User-Agent': BOT_USER_AGENT},
         }],
     },
     'Discourse API': {

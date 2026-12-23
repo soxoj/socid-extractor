@@ -88,6 +88,11 @@ keys select and configure the extraction path.
        parser and defaults to ``html.parser``.
    * - ``url_mutations``
      - Consumed only by ``mutate_url`` (CLI). Ignored inside ``extract``.
+   * - ``request_hosts`` / ``request_headers``
+     - Consumed only by ``parse``: when the URL's host is one of
+       ``request_hosts`` (or a subdomain of one), ``request_headers`` are sent,
+       over the defaults and under the caller's ``headers``. For sites that
+       answer the default User-Agent with a 403. Ignored inside ``extract``.
    * - ``url_hints``
      - Optional substrings used only by the CLI's ``check_url_relevance`` URL
        pre-check (see ``url_relevance.py``). Ignored inside ``extract``. Useful
