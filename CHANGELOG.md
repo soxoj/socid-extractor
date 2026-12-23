@@ -2,7 +2,10 @@
 
 ## [Unreleased]
 
+* New schemes for Dutch sites: Partyflock, YouNow (broadcast info API), Newsifier (AjaxShowtime, F1Maximaal, InDeLeiderstrui, Dartsnieuws) and the Pepper deal sites (Pepper NL, mydealz, hotukdeals, dealabs, Chollometro, Promodescuentos, Pepper PL, Preisjaeger, Pepperdeals).
 * XenForo: the username no longer carries the member title ("New member") or a badge such as a verified tick on themes that put them next to or inside the name.
+* More schemes for Dutch sites: Pixelfed profiles (fotofed.nl, echobeach.nl and any other instance), Escapetalk, FR-Fans and Bierista.
+* phpBB profile pages give the member id and join date on boards that hide search from guests, read from the page's canonical link.
 * Allow `python-dateutil` 4.x.
 * Add extraction for 21 sites in maigret's top 500 that returned nothing: Discogs (the profile page, not only the API), Bandcamp fans, OpenStreetMap, Pexels, Kickstarter, DigitalOcean Community, Figma, DEV Community, Strava, note, Ultimate Guitar, Laracasts, Genius, Speaker Deck, HackerOne, crates.io, MusicBrainz, Speedrun.com, RubyGems, LinkedIn public profiles and Issuu
 

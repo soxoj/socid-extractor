@@ -133,6 +133,8 @@ bunq_invite_username  # bunq's own invite handle, either generated
                       # (FirstnameColourAnimal12) or initials + surname
 tweakers_karma_status # Tweakers, the rank its karma earns ("Karmastatus")
 tweakers_subscription # Tweakers, the paid plan shown on the profile ("Abonnement")
+partyflock_events_count # Partyflock, parties the member marked as visited
+pepper_deals_count    # Pepper (mydealz, hotukdeals, dealabs, ...), deals the member posted
 bandcamp_collection_count  # Bandcamp, releases in the fan's collection
 bandcamp_wishlist_count    # Bandcamp, releases on the fan's wishlist
 bandcamp_following_artists_count  # Bandcamp, artists and labels the fan follows
@@ -151,6 +153,8 @@ rubygems_gems_count        # RubyGems, gems the account owns
 rubygems_downloads_count   # RubyGems, total downloads of those gems
 speedrun_runs_count        # Speedrun.com, runs submitted
 strava_subscription        # Strava, the plan behind the profile badge ("Free", "Subscriber")
+escapetalk_rooms_count # Escapetalk, escape rooms the member has played
+bierista_coins        # Bierista, the site's points for reviews and activity
 
 # Wrong -- should use standard names:
 xvideos_user_id       # -> uid
