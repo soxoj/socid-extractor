@@ -1452,6 +1452,19 @@ def _ms_date(value):
     return datetime.fromtimestamp(int(value) / 1000, timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')
 
 
+def _guns_lol_socials(user):
+    """{network: value}; an address or a bare handle, and the email in base64."""
+    socials = {i['social']: i['value'] for i in user['config']['socials'] if i.get('value')}
+    if socials.get('email') and '@' not in socials['email']:
+        socials['email'] = b64decode(socials['email']).decode()
+    return socials
+
+
+def _guns_lol_handle(user, name):
+    value = _guns_lol_socials(user)[name]
+    return _url_tail(value) if '/' in value else value.lstrip('@')
+
+
 def _torre_link(person, name):
     return next((_url_tail(i['address']) for i in person['links'] if i.get('name') == name), None)
 
@@ -7340,6 +7353,23 @@ schemes = {
         'image': lambda x: x.get('profileImageUrl'),
         'locale': lambda x: x.get('language'),
         'follower_count': lambda x: x.get('followerCount'),
+    }),
+    'guns.lol': _object_scheme('guns.lol', ['self.__next_f', 'guns.lol', 'account_created'], _rsc_object('uid', 'account_created', 'config'), {
+        'uid': lambda x: x.get('uid'),
+        'username': lambda x: x.get('username'),
+        'fullname': lambda x: x['config'].get('display_name'),
+        'bio': lambda x: x['config'].get('description'),
+        'image': lambda x: x['config'].get('avatar'),
+        'location': lambda x: x['config'].get('location'),
+        'email': lambda x: _guns_lol_socials(x).get('email'),
+        'twitter_username': lambda x: _guns_lol_handle(x, 'twitter'),
+        'instagram_username': lambda x: _guns_lol_handle(x, 'instagram'),
+        'github_username': lambda x: _guns_lol_handle(x, 'github'),
+        'telegram_username': lambda x: _guns_lol_handle(x, 'telegram'),
+        'social_links': _guns_lol_socials,
+        'links': lambda x: _http_links(*_guns_lol_socials(x).values()),
+        'created_at': lambda x: parse_datetime(x['account_created']),
+        'views_count': lambda x: x['config'].get('page_views'),
     }),
     'haunt.gg': _object_scheme('haunt.gg', ['self.__next_f', 'haunt.gg', 'aliasCount'], _rsc_object('id', 'uid', 'aliasCount'), {
         'uid': lambda x: x.get('uid'),

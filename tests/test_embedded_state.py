@@ -98,3 +98,15 @@ def test_payhip():
     info = extract('<meta property="og:url" content="https://payhip.com/jo" /><div class="ap-top-author-details"><h1> Jo </h1>'
                    '<div class="on-the-web-wrapper"><a href="https://x.com/jo"></a></div></div>')
     assert info['username'] == 'jo' and info['links'] == "['https://x.com/jo']"
+
+
+def test_guns_lol():
+    user = {'uid': 7, 'username': 'jo', 'account_created': 1700000000, 'config': {'display_name': 'Jo', 'socials': [
+        {'social': 'email', 'value': 'am9AZXhhbXBsZS5vcmc='},
+        {'social': 'github', 'value': 'https://github.com/jo-example'},
+        {'social': 'instagram', 'value': '@jo.example'}]}}
+    info = extract('guns.lol ' + rsc('1:' + json.dumps(user) + '\n', size=10**6))
+    assert info['email'] == 'jo@example.org'
+    assert info['github_username'] == 'jo-example' and info['instagram_username'] == 'jo.example'
+    assert info['links'] == "['https://github.com/jo-example']"
+    assert info['created_at'] == '2023-11-14 22:13:20 UTC'

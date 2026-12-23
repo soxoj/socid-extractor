@@ -2686,3 +2686,11 @@ def test_hearthis_at():
 
     assert info.get('username') == 'shawne'
     assert 'facebook.com' in info.get('links')
+
+
+def test_guns_lol():
+    """guns.lol"""
+    info = extract(parse('https://guns.lol/john')[0])
+
+    assert info.get('uid') == '2081043'
+    assert info.get('username') == 'john'

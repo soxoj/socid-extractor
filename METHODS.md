@@ -330,16 +330,17 @@
 325 | Frontend Mentor | [frontend_mentor](https://github.com/soxoj/socid-extractor/search?q=test_frontend_mentor) |  |
 326 | Inkitt | [inkitt](https://github.com/soxoj/socid-extractor/search?q=test_inkitt) | Cloudflare refuses the requests client (403); maigret gets the page |
 327 | WEBTOON | [webtoon](https://github.com/soxoj/socid-extractor/search?q=test_webtoon) |  |
-328 | haunt.gg | [haunt_gg](https://github.com/soxoj/socid-extractor/search?q=test_haunt_gg) | Cloudflare refuses the requests client (403); maigret gets the page |
-329 | Bio Link | [bio_link](https://github.com/soxoj/socid-extractor/search?q=test_bio_link) | Cloudflare refuses the requests client (403); maigret gets the page |
-330 | Choko.Link | [choko_link](https://github.com/soxoj/socid-extractor/search?q=test_choko_link) |  |
-331 | The StoryGraph | [the_storygraph](https://github.com/soxoj/socid-extractor/search?q=test_the_storygraph) |  |
-332 | Lospec | [lospec](https://github.com/soxoj/socid-extractor/search?q=test_lospec) |  |
-333 | Payhip | [payhip](https://github.com/soxoj/socid-extractor/search?q=test_payhip) | site refuses plain requests; needs browser TLS impersonation, as maigret does |
-334 | Changelog | [changelog](https://github.com/soxoj/socid-extractor/search?q=test_changelog) |  |
-335 | Replicate | [replicate](https://github.com/soxoj/socid-extractor/search?q=test_replicate) |  |
-336 | DoraHacks | [dorahacks](https://github.com/soxoj/socid-extractor/search?q=test_dorahacks) |  |
-337 | Indie Hackers | [indie_hackers](https://github.com/soxoj/socid-extractor/search?q=test_indie_hackers) | Cloudflare refuses the requests client (403); maigret gets the page |
-338 | hearthis.at | [hearthis_at](https://github.com/soxoj/socid-extractor/search?q=test_hearthis_at) |  |
+328 | guns.lol | [guns_lol](https://github.com/soxoj/socid-extractor/search?q=test_guns_lol) |  |
+329 | haunt.gg | [haunt_gg](https://github.com/soxoj/socid-extractor/search?q=test_haunt_gg) | Cloudflare refuses the requests client (403); maigret gets the page |
+330 | Bio Link | [bio_link](https://github.com/soxoj/socid-extractor/search?q=test_bio_link) | Cloudflare refuses the requests client (403); maigret gets the page |
+331 | Choko.Link | [choko_link](https://github.com/soxoj/socid-extractor/search?q=test_choko_link) |  |
+332 | The StoryGraph | [the_storygraph](https://github.com/soxoj/socid-extractor/search?q=test_the_storygraph) |  |
+333 | Lospec | [lospec](https://github.com/soxoj/socid-extractor/search?q=test_lospec) |  |
+334 | Payhip | [payhip](https://github.com/soxoj/socid-extractor/search?q=test_payhip) | site refuses plain requests; needs browser TLS impersonation, as maigret does |
+335 | Changelog | [changelog](https://github.com/soxoj/socid-extractor/search?q=test_changelog) |  |
+336 | Replicate | [replicate](https://github.com/soxoj/socid-extractor/search?q=test_replicate) |  |
+337 | DoraHacks | [dorahacks](https://github.com/soxoj/socid-extractor/search?q=test_dorahacks) |  |
+338 | Indie Hackers | [indie_hackers](https://github.com/soxoj/socid-extractor/search?q=test_indie_hackers) | Cloudflare refuses the requests client (403); maigret gets the page |
+339 | hearthis.at | [hearthis_at](https://github.com/soxoj/socid-extractor/search?q=test_hearthis_at) |  |
 
-The table has been updated at 2026-12-23 13:05:30.914522 UTC
+The table has been updated at 2026-12-23 13:12:08.055544 UTC
