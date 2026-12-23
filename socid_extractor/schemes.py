@@ -1268,6 +1268,41 @@ def _phpbb_subsilver_member(page):
     }
 
 
+def _instagram_profile(page):
+    """The profile Instagram's logged-out profile page preloads for its Relay
+    store: a <script type="application/json"> whose query result holds
+    xig_user_by_username. The page also preloads the timeline under the same
+    key, so the record with a username is the one. Its "id" is another
+    internal id; the user id the old page and API gave is "pk". The exact
+    post count is only in og:description ("5,063 Posts", English only)."""
+    def find(node):
+        if isinstance(node, dict):
+            user = node.get('xig_user_by_username')
+            if isinstance(user, dict) and user.get('username'):
+                return user
+            node = list(node.values())
+        if isinstance(node, list):
+            for item in node:
+                found = find(item)
+                if found:
+                    return found
+        return None
+
+    for raw in re.findall(r'<script type="application/json"[^>]*>([\s\S]*?)</script>', page):
+        if '"xig_user_by_username"' not in raw:
+            continue
+        try:
+            user = find(json.loads(raw))
+        except ValueError:
+            continue
+        if user:
+            posts = _search_group(r'<meta property="og:description" content="[^"]*?([\d,]+) Posts', page)
+            user = dict(user)
+            user['_post_count'] = posts.replace(',', '') if posts else None
+            return user
+    return {}
+
+
 schemes = {
     # IMPORTANT: extract() returns the FIRST matching scheme.
     # More specific schemes (more/stricter flags) must come BEFORE
@@ -1937,29 +1972,27 @@ schemes = {
     },
     'Instagram': {
         'url_hints': ('instagram.com', 'cdninstagram.com'),
-        'flags': ['instagram://user?username'],
-        'regex': r'<script type="application/json" .*?>(.*?)</script>',
+        'flags': ['instagram://user?username', '"xig_user_by_username"'],
+        'regex': r'^([\s\S]+)$',
         'extract_json': True,
         'transforms': [
-            json.loads,
-            lambda x: x['entry_data']['ProfilePage'][0]['graphql']['user'],
+            _instagram_profile,
             json.dumps,
         ],
         'fields': {
             'username': lambda x: x.get('username'),
-            'fullname': lambda x: x.get('full_name'),
-            'id': lambda x: x.get('id'),
-            'image': lambda x: x.get('profile_pic_url_hd'),
-            'bio': lambda x: x.get('biography'),
-            'business_email': lambda x: x.get('business_email'),
-            'external_url': lambda x: x.get('external_url'),
-            'facebook_uid': lambda x: x.get('fbid'),
-            'is_business': lambda x: x.get('is_business_account'),
-            'is_joined_recently': lambda x: x.get('is_joined_recently'),
+            'fullname': lambda x: x.get('full_name') or None,
+            'id': lambda x: x.get('pk'),
+            'image': lambda x: x.get('profile_pic_url'),
+            'bio': lambda x: x.get('biography') or None,
+            'links': lambda x: [
+                link['url'] for link in (x.get('bio_links') or []) if link.get('url')
+            ] or None,
             'is_private': lambda x: x.get('is_private'),
             'is_verified': lambda x: x.get('is_verified'),
-            'follower_count': lambda x: x.get('edge_followed_by', {}).get('count'),
-            'following_count': lambda x: x.get('edge_follow', {}).get('count'),
+            'follower_count': lambda x: x.get('follower_count'),
+            'following_count': lambda x: x.get('following_count'),
+            'post_count': lambda x: x.get('_post_count'),
         }
     },
     'Instagram API': {
