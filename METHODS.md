@@ -36,9 +36,9 @@
 31 | VK closed user profile |  |  |
 32 | VK blocked user profile |  |  |
 33 | Gravatar | [gravatar](https://github.com/soxoj/socid-extractor/search?q=test_gravatar) | broken |
-34 | Instagram | [instagram](https://github.com/soxoj/socid-extractor/search?q=test_instagram) | requests from GitHub Actions CI servers are blocked, broken. needs deeper rework |
+34 | Instagram | [instagram](https://github.com/soxoj/socid-extractor/search?q=test_instagram) | anti-bot / captcha / rate limiting from the site, requests from GitHub Actions CI servers are blocked |
 35 | Instagram API | [instagram_api](https://github.com/soxoj/socid-extractor/search?q=test_instagram_api) | requests from GitHub Actions CI servers are blocked |
-36 | Instagram page JSON | [instagram](https://github.com/soxoj/socid-extractor/search?q=test_instagram) | requests from GitHub Actions CI servers are blocked, broken. needs deeper rework |
+36 | Instagram page JSON |  |  |
 37 | Instagram GraphQL | [instagram_graphql_bio_links_and_tagged_usernames](https://github.com/soxoj/socid-extractor/search?q=test_instagram_graphql_bio_links_and_tagged_usernames), [instagram_graphql_e2e](https://github.com/soxoj/socid-extractor/search?q=test_instagram_graphql_e2e) | anti-bot / captcha / rate limiting from the site, requests from GitHub Actions CI servers are blocked |
 38 | Spotify API |  |  |
 39 | EyeEm | [eyeem](https://github.com/soxoj/socid-extractor/search?q=test_eyeem) | EyeEm returns 403 for automated clients (2026) |
@@ -304,4 +304,4 @@
 299 | LinkedIn public profile | [linkedin_public_profile](https://github.com/soxoj/socid-extractor/search?q=test_linkedin_public_profile) | anti-bot / captcha / rate limiting from the site |
 300 | Issuu publisher | [issuu_publisher](https://github.com/soxoj/socid-extractor/search?q=test_issuu_publisher), [issuu_publisher_rsc](https://github.com/soxoj/socid-extractor/search?q=test_issuu_publisher_rsc) |  |
 
-The table has been updated at 2026-12-22 20:28:47.134564 UTC
+The table has been updated at 2026-12-23 13:05:44.427000 UTC

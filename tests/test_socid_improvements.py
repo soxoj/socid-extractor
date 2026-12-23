@@ -3199,6 +3199,101 @@ def test_scheme_names_are_unique():
     raise AssertionError('the schemes dict literal was not found in schemes.py')
 
 
+def test_parse_sends_the_user_agent_a_scheme_asks_for(monkeypatch):
+    """chess.com's API and Snapchat 403 a browser User-Agent from a
+    non-browser client; parse() sends theirs by default, a caller's wins."""
+    from socid_extractor import main
+    from socid_extractor.schemes import BOT_USER_AGENT
+
+    sent = []
+
+    class Response:
+        text, status_code = '', 200
+
+    monkeypatch.setattr('requests.get', lambda url, headers, **kw: sent.append(headers) or Response())
+
+    for url in ('https://api.chess.com/pub/player/john', 'https://www.snapchat.com/@teamsnapchat',
+                'https://snapchat.com/add/x'):
+        main.parse(url)
+        assert sent[-1]['User-Agent'] == BOT_USER_AGENT, url
+        assert sent[-1]['accept'] == main.HEADERS['accept']
+
+    for url in ('https://www.chess.com/member/john', 'https://notsnapchat.com/@x', 'https://example.com/'):
+        main.parse(url)
+        assert sent[-1]['User-Agent'] == main.HEADERS['User-Agent'], url
+
+    main.parse('https://api.chess.com/pub/player/john', headers={'User-Agent': 'mine'})
+    assert sent[-1]['User-Agent'] == 'mine'
+
+
+def test_chess_com_and_snapchat_mutations_carry_the_user_agent():
+    """maigret fetches the mutated URLs itself, with the mutation's headers."""
+    from socid_extractor.schemes import BOT_USER_AGENT
+
+    for url, target in (('https://www.chess.com/member/john', 'https://api.chess.com/pub/player/john'),
+                        ('https://www.snapchat.com/add/teamsnapchat', 'https://www.snapchat.com/@teamsnapchat')):
+        mutations = [h for u, h in mutate_url(url) if u == target]
+        assert mutations and all(h.get('User-Agent') == BOT_USER_AGENT for h in mutations), url
+
+
+def test_xenforo_username_without_title_or_badge():
+    """The member title in the next blurb and a badge inside the username
+    element stay out of the name; styling wrappers are skipped."""
+    head = '<meta property="og:url" content="https://f.example/members/jan.42/" /><div data-user-id="42"></div>'
+    link = ('<h1 class="memberHeader-name"><a href="/members/jan.42/" class="username" dir="auto">Jan</a></h1>'
+            '<div class="memberHeader-blurb"><span class="userTitle">New member</span></div>')
+    badge = ('<h1 class="memberHeader-name"><span class="username " data-user-id="42">jan'
+             '<span class="hh-emailVerified" title="verified">&#10003;</span></span></h1>')
+    styled = ('<h1 class="memberHeader-name"><span class="username" data-user-id="42">'
+              '<span class="username--style3">Jan &amp; co</span></span></h1>')
+    assert extract(head + link)['username'] == 'Jan'
+    assert extract(head + badge)['username'] == 'jan'
+    assert extract(head + styled)['username'] == 'Jan & co'
+
+
+def _instagram_page(*records, description='1,234 Followers, 56 Following, 7,890 Posts - See Instagram photos and videos'):
+    payload = {"require": [["ScheduledServerJS", "handle", None, [{"__bbox": {"require": [
+        ["RelayPrefetchedStreamCache", "next", [], ["adp_PolarisProfileQuery", {"__bbox": {"complete": True, "result": {
+            "data": {"xig_user_by_username": record}}}}]] for record in records]}}]]]}
+    return ('<meta property="og:type" content="profile" />'
+            '<meta property="al:ios:url" content="instagram://user?username=jan" />'
+            f'<meta property="og:description" content="{description}" />'
+            f'<script type="application/json" nonce="x" data-sjs>{json.dumps(payload)}</script>')
+
+
+def test_instagram_profile_page_fixture():
+    """The logged-out profile page preloads the user as xig_user_by_username;
+    a timeline record under the same key (no username) comes first on some
+    pages. The user id is pk, not id."""
+    user = {"pk": "4242", "id": "17841400000000001", "username": "jan", "full_name": "Jan Jansen",
+            "biography": "Fotograaf", "profile_pic_url": "https://scontent.cdninstagram.com/jan.jpg",
+            "is_private": False, "is_verified": True, "follower_count": 1234, "following_count": 56,
+            "bio_links": [{"url": "https://jan.example/", "title": "site"}, {"url": "", "title": "empty"}]}
+    info = extract(_instagram_page({"pk": "4242", "id": "17841400000000001", "polaris_ordered_timeline_connection": {}}, user))
+    assert info['_extractor'] == 'Instagram'
+    assert info['username'] == 'jan'
+    assert info['fullname'] == 'Jan Jansen'
+    assert info['id'] == '4242'
+    assert info['bio'] == 'Fotograaf'
+    assert info['image'] == 'https://scontent.cdninstagram.com/jan.jpg'
+    assert info['links'] == "['https://jan.example/']"
+    assert info['is_private'] == 'False'
+    assert info['is_verified'] == 'True'
+    assert info['follower_count'] == '1234'
+    assert info['following_count'] == '56'
+    assert info['post_count'] == '7890'
+
+    # a description in another language: no post count, the rest stays
+    info = extract(_instagram_page(user, description='1.234 volgers, 56 volgend, 7.890 berichten'))
+    assert info['username'] == 'jan'
+    assert 'post_count' not in info
+
+
+def test_instagram_profile_page_without_user():
+    """Instagram's error shell (missing user, login wall) has no user record."""
+    assert extract(_instagram_page({"pk": "1", "polaris_ordered_timeline_connection": {}})) == {}
+
+
 def test_discogs_user_page_fixture():
     """Discogs user page: counters are read off the link they sit in, the
     profile_bio items by shape ("Joined on ..." vs. location), staff off the label."""

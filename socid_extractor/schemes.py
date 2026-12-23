@@ -474,8 +474,15 @@ def _xenforo_profile(page):
 
     # og:url carries the URL slug, which XenForo lower-cases and strips of
     # punctuation; the member header shows the name as the member wrote it
-    shown = find(r'class="memberHeader-name"[\s\S]*?class="username[^"]*"[^>]*>([\s\S]*?)</span>\s*(?:</span>|<)')
-    shown = html.unescape(re.sub(r'<[^>]+>', '', shown)).strip() if shown else None
+    # The name sits in an <a> or <span> with class "username". Themes wrap it
+    # in styling spans, and some add a badge inside the same element (a
+    # verified tick); the member title follows in a separate blurb. So skip
+    # the opening wrappers and keep only the name's own text.
+    shown = re.search(
+        r'class="memberHeader-name"[\s\S]*?<(a|span)\b[^>]*class="username[^"]*"[^>]*>([\s\S]*?)</\1>', page)
+    if shown:
+        inner = re.sub(r'^(?:\s*<(?!/)[^>]+>)+', '', shown.group(2))
+        shown = html.unescape(inner.split('<')[0]).strip() or None
     if shown:
         username = shown
 
@@ -1261,6 +1268,41 @@ def _phpbb_subsilver_member(page):
     }
 
 
+def _instagram_profile(page):
+    """The profile Instagram's logged-out profile page preloads for its Relay
+    store: a <script type="application/json"> whose query result holds
+    xig_user_by_username. The page also preloads the timeline under the same
+    key, so the record with a username is the one. Its "id" is another
+    internal id; the user id the old page and API gave is "pk". The exact
+    post count is only in og:description ("5,063 Posts", English only)."""
+    def find(node):
+        if isinstance(node, dict):
+            user = node.get('xig_user_by_username')
+            if isinstance(user, dict) and user.get('username'):
+                return user
+            node = list(node.values())
+        if isinstance(node, list):
+            for item in node:
+                found = find(item)
+                if found:
+                    return found
+        return None
+
+    for raw in re.findall(r'<script type="application/json"[^>]*>([\s\S]*?)</script>', page):
+        if '"xig_user_by_username"' not in raw:
+            continue
+        try:
+            user = find(json.loads(raw))
+        except ValueError:
+            continue
+        if user:
+            posts = _search_group(r'<meta property="og:description" content="[^"]*?([\d,]+) Posts', page)
+            user = dict(user)
+            user['_post_count'] = posts.replace(',', '') if posts else None
+            return user
+    return {}
+
+
 def _strip_tags(fragment):
     """Visible text of an HTML fragment, whitespace collapsed; None when empty."""
     if fragment is None:
@@ -1442,6 +1484,7 @@ def _kickstarter_profile(page):
         'badges_list': [b for b in badges if b] or None if badges else None,
     }
 
+
 def _ld_person(page):
     """The schema.org Person a profile page describes, from its ld+json.
 
@@ -1608,6 +1651,7 @@ def _ultimate_guitar_profile(page):
         'updated_at': person.get('_modified'),
         'follower_count': _ld_counts(person).get('FollowAction'),
     }
+
 
 def _laracasts_profile(page_json):
     """Laracasts is an Inertia app: the profile is the profileUser prop of the
@@ -1788,6 +1832,7 @@ def _rubygems_profile(page):
         'website': _search_group(r'<a [^>]*id="profile-website"[^>]*href="([^"]+)"', page),
         'twitter_username': _search_group(r'href="https://(?:twitter|x)\.com/([^"/?]+)"[^>]*>\s*(?:<[^>]+>\s*)*@', page),
     }
+
 
 def _unmasked(value):
     """LinkedIn shows logged-out visitors some strings as runs of asterisks."""
@@ -2519,29 +2564,27 @@ schemes = {
     },
     'Instagram': {
         'url_hints': ('instagram.com', 'cdninstagram.com'),
-        'flags': ['instagram://user?username'],
-        'regex': r'<script type="application/json" .*?>(.*?)</script>',
+        'flags': ['instagram://user?username', '"xig_user_by_username"'],
+        'regex': r'^([\s\S]+)$',
         'extract_json': True,
         'transforms': [
-            json.loads,
-            lambda x: x['entry_data']['ProfilePage'][0]['graphql']['user'],
+            _instagram_profile,
             json.dumps,
         ],
         'fields': {
             'username': lambda x: x.get('username'),
-            'fullname': lambda x: x.get('full_name'),
-            'id': lambda x: x.get('id'),
-            'image': lambda x: x.get('profile_pic_url_hd'),
-            'bio': lambda x: x.get('biography'),
-            'business_email': lambda x: x.get('business_email'),
-            'external_url': lambda x: x.get('external_url'),
-            'facebook_uid': lambda x: x.get('fbid'),
-            'is_business': lambda x: x.get('is_business_account'),
-            'is_joined_recently': lambda x: x.get('is_joined_recently'),
+            'fullname': lambda x: x.get('full_name') or None,
+            'id': lambda x: x.get('pk'),
+            'image': lambda x: x.get('profile_pic_url'),
+            'bio': lambda x: x.get('biography') or None,
+            'links': lambda x: [
+                link['url'] for link in (x.get('bio_links') or []) if link.get('url')
+            ] or None,
             'is_private': lambda x: x.get('is_private'),
             'is_verified': lambda x: x.get('is_verified'),
-            'follower_count': lambda x: x.get('edge_followed_by', {}).get('count'),
-            'following_count': lambda x: x.get('edge_follow', {}).get('count'),
+            'follower_count': lambda x: x.get('follower_count'),
+            'following_count': lambda x: x.get('following_count'),
+            'post_count': lambda x: x.get('_post_count'),
         }
     },
     'Instagram API': {
@@ -4175,6 +4218,9 @@ schemes = {
     },
     'Chess.com API': {
         'url_hints': ('chess.com', 'api.chess.com'),
+        # Cloudflare challenges a browser User-Agent sent by a non-browser client
+        'request_hosts': ('api.chess.com',),
+        'request_headers': {'User-Agent': BOT_USER_AGENT},
         'flags': ['"player_id"', '"username"', '"status"'],
         'regex': r'^({[\S\s]+})$',
         'extract_json': True,
@@ -4182,6 +4228,7 @@ schemes = {
             {
                 'from': r'https?://(www\.)?chess\.com/member/(?P<username>[^/]+)/?.*',
                 'to': 'https://api.chess.com/pub/player/{username}',
+                'headers': {'User-Agent': BOT_USER_AGENT},
             },
         ],
         'fields': {
@@ -4604,6 +4651,7 @@ schemes = {
         'url_mutations': [{
             'from': r'https?://(?:www\.)?chess\.com/member/(?P<username>[^/?#]+)',
             'to': 'https://api.chess.com/pub/player/{username}',
+            'headers': {'User-Agent': BOT_USER_AGENT},
         }],
     },
     'Roblox HTML': {
@@ -5026,6 +5074,9 @@ schemes = {
     },
     'Snapchat': {
         'url_hints': ('snapchat.com',),
+        # a browser User-Agent from a non-browser client gets a bare 403
+        'request_hosts': ('snapchat.com',),
+        'request_headers': {'User-Agent': BOT_USER_AGENT},
         # Not '@type":"ProfilePage' alone: schema.org is generic, the profile URL is
         # not. (The snapcode, the earlier second flag, is no longer on the page.)
         'flags': ['ProfilePage', 'www.snapchat.com/@'],
@@ -5043,6 +5094,7 @@ schemes = {
         'url_mutations': [{
             'from': r'https?://(?:www\.)?snapchat\.com/add/(?P<username>[^/?#]+)',
             'to': 'https://www.snapchat.com/@{username}',
+            'headers': {'User-Agent': BOT_USER_AGENT},
         }],
     },
     'Discourse API': {
