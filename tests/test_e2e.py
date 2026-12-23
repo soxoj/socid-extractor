@@ -2197,6 +2197,7 @@ def test_phpbb_subsilver2():
     assert info.get('role') == 'Site Admin'
 
 
+@pytest.mark.rate_limited  # profile data is missing from pages served to GitHub Actions
 def test_partyflock_user():
     """Partyflock user"""
     info = extract(parse('https://partyflock.nl/user/adam')[0])
