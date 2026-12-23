@@ -7689,7 +7689,7 @@ schemes = {
                             website=lambda x: x['url'] if 'wellfound.com' not in x['url'] else None,
                             state=lambda x: _ld_address(x).get('addressRegion')),
     'Werk aan de Muur': _ld_scheme('werkaandemuur.nl', ['werkaandemuur.nl', 'cdn-thumbs.ohmyprints.net', 'ProfilePage'],
-                                   username=lambda x: re.search(r'//([^./]+)\.werkaandemuur\.nl', ' '.join(x['sameAs'])).group(1)),
+                                   username=lambda x: _search_group(r'//([^./]+)\.werkaandemuur\.nl', ' '.join(x['sameAs']))),
     'Zillow': _ld_scheme('zillow.com', ['https://www.zillow.com/profile/', 'RealEstateAgent'],
                          username=lambda x: _url_tail(x['_page_url']).replace(' ', '-'),
                          phone=lambda x: x.get('telephone'), email=lambda x: x.get('email'),
