@@ -2694,3 +2694,35 @@ def test_guns_lol():
 
     assert info.get('uid') == '2081043'
     assert info.get('username') == 'john'
+
+
+def test_itaku_api():
+    """Itaku API"""
+    info = extract(parse('https://itaku.ee/api/user_profiles/luna/')[0])
+
+    assert info.get('uid') == '2384'
+    assert info.get('username') == 'luna'
+
+
+def test_onlylinks():
+    """OnlyLinks"""
+    info = extract(parse('https://onlylinks.com/onlylinks')[0])
+
+    assert info.get('uid') == '26216'
+    assert info.get('username') == 'onlylinks'
+    assert 'instagram.com/onlylinkscom' in info.get('links')
+
+
+def test_f2f():
+    """F2F"""
+    info = extract(parse('https://f2f.com/f2f/')[0])
+
+    assert info.get('username') == 'f2f'
+
+
+def test_sofurry():
+    """SoFurry"""
+    info = extract(parse('https://sofurry.com/u/toumal')[0])
+
+    assert info.get('username') == 'Toumal'
+    assert 'furaffinity.net/user/Toumal' in info.get('links')
