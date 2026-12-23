@@ -2265,7 +2265,7 @@ def test_frfans_profile():
 
     assert info.get('username') == 'feyenaarder'
     assert info.get('created_at') == '2021-08-27'
-    assert info.get('latest_activity_at')
+    assert 'latest_activity_at' not in info
 
 
 def test_bierista_profile():

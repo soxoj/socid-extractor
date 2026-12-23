@@ -1389,11 +1389,11 @@ def _frfans_profile(page):
     name = _search_group(r'<h1 class="header lh-1">\s*([^<]+?)\s*</h1>', page)
     if not name:
         return {}
-    seen = _search_group(r'<time[^>]*datetime="([\d-]+)"[^>]*>\s*Laatst online', page)
+    # No last-online date: the datetime next to "Laatst online" is the same
+    # hardcoded 2018-10-28 for everyone; only the relative text is real.
     joined = _search_group(r'Lid sinds\s*</span>[\s\S]{0,200}?<time[^>]*datetime="([^"]+)"', page)
     return {
         'username': html.unescape(name),
-        'latest_activity_at': seen,
         'created_at': _nl_datetime(joined) or joined,
     }
 
@@ -7037,7 +7037,6 @@ schemes = {
         ],
         'fields': {
             'username': lambda x: x.get('username'),
-            'latest_activity_at': lambda x: x.get('latest_activity_at'),
             'created_at': lambda x: x.get('created_at'),
         },
     },

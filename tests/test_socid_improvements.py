@@ -3297,14 +3297,15 @@ def test_escapetalk_profile_fixture():
 
 
 def test_frfans_profile_fixture():
-    """The join date is written out in Dutch."""
+    """The join date is written out in Dutch. The last-online datetime is the
+    same hardcoded date for every member, so it is not reported."""
     page = '''<title>Profiel jan - FR-Fans.nl</title> <h1 class="header lh-1"> jan </h1>
-    <time class="small" datetime="2025-01-02">Laatst online 1 jaar geleden </time>
+    <time class="small" datetime="2018-10-28">Laatst online 1 week geleden </time>
     <span class="small"> Lid sinds </span> </div> <div class="col-auto">
     <time class="small" datetime="3 maart 2019"> 3 maart 2019 </time>'''
     info = extract(page)
     assert info['_extractor'] == 'FR-Fans profile'
-    assert info['latest_activity_at'] == '2025-01-02'
+    assert 'latest_activity_at' not in info
     assert info['created_at'].startswith('2019-03-03')
 
 
