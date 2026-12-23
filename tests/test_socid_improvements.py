@@ -3212,3 +3212,47 @@ def test_xenforo_username_without_title_or_badge():
     assert extract(head + link)['username'] == 'Jan'
     assert extract(head + badge)['username'] == 'jan'
     assert extract(head + styled)['username'] == 'Jan & co'
+
+
+def _instagram_page(*records, description='1,234 Followers, 56 Following, 7,890 Posts - See Instagram photos and videos'):
+    payload = {"require": [["ScheduledServerJS", "handle", None, [{"__bbox": {"require": [
+        ["RelayPrefetchedStreamCache", "next", [], ["adp_PolarisProfileQuery", {"__bbox": {"complete": True, "result": {
+            "data": {"xig_user_by_username": record}}}}]] for record in records]}}]]]}
+    return ('<meta property="og:type" content="profile" />'
+            '<meta property="al:ios:url" content="instagram://user?username=jan" />'
+            f'<meta property="og:description" content="{description}" />'
+            f'<script type="application/json" nonce="x" data-sjs>{json.dumps(payload)}</script>')
+
+
+def test_instagram_profile_page_fixture():
+    """The logged-out profile page preloads the user as xig_user_by_username;
+    a timeline record under the same key (no username) comes first on some
+    pages. The user id is pk, not id."""
+    user = {"pk": "4242", "id": "17841400000000001", "username": "jan", "full_name": "Jan Jansen",
+            "biography": "Fotograaf", "profile_pic_url": "https://scontent.cdninstagram.com/jan.jpg",
+            "is_private": False, "is_verified": True, "follower_count": 1234, "following_count": 56,
+            "bio_links": [{"url": "https://jan.example/", "title": "site"}, {"url": "", "title": "empty"}]}
+    info = extract(_instagram_page({"pk": "4242", "id": "17841400000000001", "polaris_ordered_timeline_connection": {}}, user))
+    assert info['_extractor'] == 'Instagram'
+    assert info['username'] == 'jan'
+    assert info['fullname'] == 'Jan Jansen'
+    assert info['id'] == '4242'
+    assert info['bio'] == 'Fotograaf'
+    assert info['image'] == 'https://scontent.cdninstagram.com/jan.jpg'
+    assert info['links'] == "['https://jan.example/']"
+    assert info['is_private'] == 'False'
+    assert info['is_verified'] == 'True'
+    assert info['follower_count'] == '1234'
+    assert info['following_count'] == '56'
+    assert info['post_count'] == '7890'
+
+    # a description in another language: no post count, the rest stays
+    info = extract(_instagram_page(user, description='1.234 volgers, 56 volgend, 7.890 berichten'))
+    assert info['username'] == 'jan'
+    assert 'post_count' not in info
+
+
+def test_instagram_profile_page_without_user():
+    """Instagram's error shell (missing user, login wall) has no user record."""
+    assert extract(_instagram_page({"pk": "1", "polaris_ordered_timeline_connection": {}})) == {}
+

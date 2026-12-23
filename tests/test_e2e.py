@@ -74,33 +74,28 @@ def test_yandex_reviews():
     assert info.get('follower_count') == '0'
 
 
-@pytest.mark.skip(reason="broken. needs deeper rework")
 @pytest.mark.github_failed
-def test_instagram():  # Broken. Needs deeper rework
-    """
-    Instagram
-    Instagram page JSON
-    """
-    URLs = [
-        'https://www.instagram.com/zhanna/',
-        'https://www.instagram.com/zhanna/?__a=1',
-    ]
-    for url in URLs:
-        info = extract(parse(url, headers=HEADERS)[0])
+@pytest.mark.rate_limited
+def test_instagram():
+    """Instagram"""
+    # The logged-out profile page preloads the user only for a browser TLS
+    # fingerprint; plain requests gets the error shell. maigret fetches
+    # Instagram the same way (protection: tls_fingerprint).
+    curl_requests = pytest.importorskip('curl_cffi.requests')
+    page = curl_requests.get('https://www.instagram.com/zhanna/', impersonate='chrome', timeout=30).text
+    if 'instagram://user?username=zhanna' not in page:
+        pytest.skip('Instagram answered with a login wall or its error page (rate limited)')
+    info = extract(page)
 
-        assert info.get("username") == "zhanna"
-        assert info.get("fullname") == "Zhanna Shamis"
-        assert info.get("id") == "105153"
-        assert info.get(
-            "image") == "https://scontent-hel3-1.cdninstagram.com/v/t51.2885-19/11375383_434870180034484_1429353554_a.jpg?_nc_ht=scontent-hel3-1.cdninstagram.com&_nc_cat=104&_nc_ohc=25Ow2Br6xhwAX-ybdqd&edm=ABfd0MgBAAAA&ccb=7-4&oh=00_AT8c23cG3e2dwhT52s6pARMj_4Jhi9v7UWTt93jFJxNSyA&oe=61DE93D1&_nc_sid=7bff83"
-        assert info.get("external_url") == "http://twitter.com/zhanna"
-        assert info.get("facebook_uid") == "17841401234590001"
-        assert info.get("is_business") == "False"
-        assert info.get("is_joined_recently") == "False"
-        assert info.get("is_private") == "False"
-        assert info.get("is_verified") == "False"
-        assert "follower_count" in info
-        assert "following_count" in info
+    assert info.get('username') == 'zhanna'
+    assert info.get('fullname') == 'Zhanna Shamis'
+    assert info.get('id') == '105153'
+    assert 'cdninstagram.com' in info.get('image', '')
+    assert 'http://twitter.com/zhanna' in info.get('links', '')
+    assert info.get('is_private') == 'False'
+    assert info.get('is_verified') == 'False'
+    assert int(info.get('follower_count')) > 0
+    assert int(info.get('post_count')) > 0
 
 
 @pytest.mark.github_failed
