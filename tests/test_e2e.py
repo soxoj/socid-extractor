@@ -2195,3 +2195,150 @@ def test_phpbb_subsilver2():
     assert info.get('uid') == '7'
     assert info.get('username') == 'Bionic'
     assert info.get('role') == 'Site Admin'
+
+
+# --- Chinese sites ---------------------------------------------------------
+# Each test checks both directions against the live site: the claimed profile
+# extracts the expected fields, and a profile that does not exist extracts
+# nothing. The second request is what proves the scheme cannot report a
+# phantom user.
+
+def test_gcores():
+    """Gcores profile"""
+    body, status = parse('https://www.gcores.com/users/39192/talks')
+    assert status == 200
+    info = extract(body)
+    assert info.get('username') == '39192'
+    assert info.get('fullname') == 'inkfield'
+    assert info.get('image', '').startswith('https://image.gcores.com/')
+
+    body, status = parse('https://www.gcores.com/users/999999999999/talks')
+    assert status == 404
+    assert extract(body) == {}
+
+
+def test_ifanr():
+    """iFanr profile"""
+    body, status = parse('https://www.ifanr.com/author/duchen')
+    assert status == 200
+    info = extract(body)
+    assert info.get('username') == 'duchen'
+    assert info.get('fullname') == '杜晨'
+    assert info.get('image', '').startswith('https://secure.gravatar.com/avatar/')
+
+    body, status = parse('https://www.ifanr.com/author/qzxvw93kfpl2x')
+    assert status == 404
+    assert extract(body) == {}
+
+
+def test_tmtpost():
+    """TMTPost profile"""
+    body, status = parse('https://www.tmtpost.com/user/282654')
+    assert status == 200
+    info = extract(body)
+    assert info.get('username') == '282654'
+    assert info.get('fullname') == '师天浩'
+
+    body, status = parse('https://www.tmtpost.com/user/999999999999')
+    assert status == 404
+    assert extract(body) == {}
+
+
+def test_pingwest():
+    """PingWest profile"""
+    body, status = parse('https://www.pingwest.com/user/82043743')
+    assert status == 200
+    info = extract(body)
+    assert info.get('username') == '82043743'
+    assert info.get('uid') == '79063'
+    assert info.get('fullname') == '张潇雪'
+
+    body, status = parse('https://www.pingwest.com/user/999999999999')
+    assert status == 404
+    assert extract(body) == {}
+
+
+def test_huaweicloud():
+    """HuaweiCloud profile"""
+    body, status = parse('https://bbs.huaweicloud.com/community/usersnew/id_1533526811468810')
+    assert status == 200
+    info = extract(body)
+    assert info.get('username') == '1533526811468810'
+    assert info.get('fullname') == 'HWCloudAI'
+
+    body, status = parse('https://bbs.huaweicloud.com/community/usersnew/id_999999999999999999')
+    assert status == 404
+    assert extract(body) == {}
+
+
+def test_nowcoder():
+    """Nowcoder profile"""
+    body, status = parse('https://ac.nowcoder.com/acm/contest/profile/284486440')
+    assert status == 200
+    info = extract(body)
+    assert info.get('username') == '284486440'
+    assert info.get('fullname') == '阿尼亚今天吃什么'
+
+    # an unknown profile id redirects to the site home page, not a profile
+    body, status = parse('https://ac.nowcoder.com/acm/contest/profile/999999999999')
+    assert extract(body) == {}
+
+
+def test_smzdm():
+    """SMZDM profile"""
+    body, status = parse('https://zhiyou.smzdm.com/member/8704424342/')
+    assert status == 200
+    info = extract(body)
+    assert info.get('username') == '8704424342'
+    assert info.get('fullname') == '东方叶子'
+
+    body, status = parse('https://zhiyou.smzdm.com/member/999999999999/')
+    assert status == 404
+    assert extract(body) == {}
+
+
+def test_sohu():
+    """Sohu profile"""
+    body, status = parse('https://mp.sohu.com/profile?xpt=MTJlYTI1YzYtMjdiZi00ZmMwLWE0MjEtOWU0Y2YwNTc0MGUx')
+    assert status == 200
+    info = extract(body)
+    assert info.get('username') == 'MTJlYTI1YzYtMjdiZi00ZmMwLWE0MjEtOWU0Y2YwNTc0MGUx'
+    assert info.get('uid') == '122474240'
+    assert info.get('fullname') == 'Mr孙宁'
+
+    body, status = parse('https://mp.sohu.com/profile?xpt=qzxvw93kfpl2x')
+    assert status == 404
+    assert extract(body) == {}
+
+
+def test_leiphone():
+    """Leiphone profile"""
+    body, status = parse('https://www.leiphone.com/author/huoju')
+    assert status == 200
+    info = extract(body)
+    assert info.get('username') == 'huoju'
+    assert info.get('uid') == '9326'
+    assert info.get('fullname') == '霍炬'
+    assert info.get('bio') == '一切关于未来的故事在实现之前都是歪理邪说。'
+
+    # an unknown author answers 200 with a tiny JSON stub
+    body, status = parse('https://www.leiphone.com/author/qzxvw93kfpl2x')
+    assert extract(body) == {}
+
+
+def test_wallstreetcn():
+    """Wallstreetcn profile"""
+    body, status = parse('https://wallstreetcn.com/authors/100001415753')
+    assert status == 200
+    # No charset in the Content-Type header, so requests falls back to Latin-1
+    # even though the page itself declares UTF-8 in <meta charset>.
+    body = body.encode('iso-8859-1').decode('utf-8')
+    info = extract(body)
+    assert info.get('username') == '100001415753'
+    assert info.get('fullname') == '付鹏'
+    assert '金融是件专业的事情' in info.get('bio', '')
+
+    # an unknown author answers 200 with the site's 404 page
+    body, status = parse('https://wallstreetcn.com/authors/999999999999')
+    assert extract(body) == {}
+
