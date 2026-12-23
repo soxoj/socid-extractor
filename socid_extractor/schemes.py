@@ -1895,6 +1895,52 @@ def _issuu_publisher(page):
     }
 
 
+def _vinted_member_search(page):
+    """Read the member a Vinted member search found under the searched name.
+
+    Vinted's profile URLs take the numeric member id, so a username is looked
+    up through the member search (/member/general/search?search_text=<name>),
+    which matches by prefix: "jan" lists "jan", "jansen", "jan_1"... Only the
+    result whose login is the searched name, read from the search box the page
+    echoes back, is taken; any other answer yields nothing. The results are in
+    the React Server Components payload, a JSON string pushed to
+    self.__next_f.
+    """
+    searched = _search_group(r'<input id="search_text"[^>]*\bvalue="([^"]*)"', page)
+    if not searched:
+        return {}
+    searched = html.unescape(searched).strip().lower()
+    member = None
+    for chunk in re.findall(r'self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)', page):
+        if '\\"users\\":[' not in chunk:
+            continue
+        text = json.loads(chunk)
+        start = text.find('"users":[')
+        try:
+            found = json.JSONDecoder().raw_decode(text, start + len('"users":'))[0]
+        except ValueError:
+            continue
+        member = next((u for u in found if isinstance(u, dict)
+                       and str(u.get('login', '')).lower() == searched), None)
+        break
+    if not member:
+        return {}
+    host = _search_group(r'<link rel="canonical" href="(https://[^/"]+)/', page)
+    reputation = member.get('feedbackReputation')
+    business = member.get('businessAccountName')
+    return {
+        'uid': member.get('id'),
+        'username': member.get('login'),
+        'fullname': business if isinstance(business, str) and not business.startswith('$')
+        and business != member.get('login') else None,
+        'image': member.get('photoUrl'),
+        'rating': round(reputation * 5, 1) if isinstance(reputation, (int, float)) else None,
+        'reviews_count': member.get('feedbackCount'),
+        'is_business': member.get('isBusiness'),
+        'url': f"{host}/member/{member['id']}" if host and member.get('id') else None,
+    }
+
+
 schemes = {
     # IMPORTANT: extract() returns the FIRST matching scheme.
     # More specific schemes (more/stricter flags) must come BEFORE
@@ -7635,6 +7681,26 @@ schemes = {
         'transforms': [_issuu_publisher, json.dumps],
         'fields': {k: (lambda k: lambda x: x.get(k))(k) for k in (
             'username', 'fullname', 'bio', 'city', 'country', 'website', 'links', 'created_at', 'follower_count', 'posts_count', 'is_organization')},
+    },
+    'Vinted member search': {
+        'url_hints': ('vinted.',),
+        'flags': ['data-testid="search-text--input"', 'self.__next_f', 'vinted'],
+        'regex': r'^([\s\S]+)$',
+        'extract_json': True,
+        'transforms': [
+            _vinted_member_search,
+            json.dumps,
+        ],
+        'fields': {
+            'uid': lambda x: x.get('uid'),
+            'username': lambda x: x.get('username'),
+            'fullname': lambda x: x.get('fullname'),
+            'image': lambda x: x.get('image'),
+            'rating': lambda x: x.get('rating'),
+            'reviews_count': lambda x: x.get('reviews_count'),
+            'is_business': lambda x: x.get('is_business'),
+            'url': lambda x: x.get('url'),
+        },
     },
 }
 

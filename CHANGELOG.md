@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 * XenForo: the username no longer carries the member title ("New member") or a badge such as a verified tick on themes that put them next to or inside the name.
+* New scheme for Vinted's member search (all country sites): member id, login, business name, avatar, rating, review count and profile link, for the result whose login is the searched name.
 * Allow `python-dateutil` 4.x.
 * Add extraction for 21 sites in maigret's top 500 that returned nothing: Discogs (the profile page, not only the API), Bandcamp fans, OpenStreetMap, Pexels, Kickstarter, DigitalOcean Community, Figma, DEV Community, Strava, note, Ultimate Guitar, Laracasts, Genius, Speaker Deck, HackerOne, crates.io, MusicBrainz, Speedrun.com, RubyGems, LinkedIn public profiles and Issuu
 

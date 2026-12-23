@@ -303,5 +303,6 @@
 298 | RubyGems profile | [rubygems_profile](https://github.com/soxoj/socid-extractor/search?q=test_rubygems_profile) |  |
 299 | LinkedIn public profile | [linkedin_public_profile](https://github.com/soxoj/socid-extractor/search?q=test_linkedin_public_profile) | anti-bot / captcha / rate limiting from the site |
 300 | Issuu publisher | [issuu_publisher](https://github.com/soxoj/socid-extractor/search?q=test_issuu_publisher), [issuu_publisher_rsc](https://github.com/soxoj/socid-extractor/search?q=test_issuu_publisher_rsc) |  |
+301 | Vinted member search | [vinted_member_search](https://github.com/soxoj/socid-extractor/search?q=test_vinted_member_search) | requests from GitHub Actions CI servers are blocked |
 
-The table has been updated at 2026-12-23 13:05:44.427000 UTC
+The table has been updated at 2026-12-23 14:59:33.132534 UTC

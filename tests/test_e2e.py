@@ -2454,3 +2454,22 @@ def test_issuu_publisher_rsc():
 
     assert info.get('username') == 'alex'
     assert info.get('fullname') == 'Yong Fan Xie'
+
+
+# Cloudflare answers anything without a browser TLS fingerprint with a 403
+# challenge, from GitHub runners too; maigret fetches Vinted with curl_cffi
+# (protection: tls_fingerprint), and so does this test.
+@pytest.mark.github_failed
+def test_vinted_member_search():
+    """Vinted member search"""
+    curl_requests = pytest.importorskip('curl_cffi.requests')
+    url = 'https://www.vinted.co.uk/member/general/search?search_text=second_bloom'
+    response = curl_requests.get(url, impersonate='chrome', timeout=30)
+    if response.status_code == 403:
+        pytest.skip('Vinted answered with a Cloudflare challenge')
+    info = extract(response.text, request_url=url)
+
+    assert info.get('uid') == '130465473'
+    assert info.get('username') == 'second_bloom'
+    assert info.get('is_business') == 'True'
+    assert info.get('url') == 'https://www.vinted.co.uk/member/130465473'
