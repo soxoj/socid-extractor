@@ -1919,9 +1919,9 @@ def test_discourse_api():
 def test_discourse_html_profile():
     """Discourse HTML profile"""
     # the HTML shell, which is all that is left when an instance closes its API
-    info = extract(parse('https://discuss.python.org/u/hugovk')[0])
+    info = extract(parse('https://forum.djangoproject.com/u/carltongibson')[0])
 
-    assert info.get('username') == 'hugovk'
+    assert info.get('username') == 'carltongibson'
     assert info.get('bio')
     assert 'user_avatar' in info.get('image', '')
 
