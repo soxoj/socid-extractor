@@ -1194,7 +1194,7 @@ _PATREON_FIELDS = {
 }
 
 
-def _ld_person(page):
+def _ld_owner(page):
     """The profile owner in a page's JSON-LD, whichever way the site nests it.
 
     Sites publish the same schema.org data as a bare Person, as the `mainEntity`
@@ -1245,7 +1245,7 @@ def _ld_country(person):
     return country.get('name') if isinstance(country, dict) else country
 
 
-def _ld_image(person):
+def _ld_owner_image(person):
     image = person.get('image')
     if isinstance(image, list):
         image = image[0]
@@ -1278,12 +1278,12 @@ def _http_links(*urls):
     return list(dict.fromkeys(u.strip() for u in urls if isinstance(u, str) and re.match(r'https?://\S+$', u.strip())))
 
 
-# Shared by the sites that describe a member in schema.org terms (`_ld_person`).
+# Shared by the sites that describe a member in schema.org terms (`_ld_owner`).
 _LD_PERSON_FIELDS = {
     'username': lambda x: _url_tail(x['_page_url']),
     'fullname': lambda x: x.get('name'),
     'bio': lambda x: x.get('description'),
-    'image': _ld_image,
+    'image': _ld_owner_image,
     'occupation': lambda x: x.get('jobTitle'),
     'company': _ld_company,
     'country': lambda x: _ld_country(x) if len(_ld_country(x)) != 2 else None,
@@ -1300,7 +1300,7 @@ def _ld_scheme(url_hint, flags, **fields):
         'flags': flags,
         'regex': r'^([\s\S]+)$',
         'extract_json': True,
-        'transforms': [_ld_person, json.dumps],
+        'transforms': [_ld_owner, json.dumps],
         'fields': {k: v for k, v in {**_LD_PERSON_FIELDS, **fields}.items() if v},
     }
 
@@ -7016,7 +7016,7 @@ schemes = {
             'website': lambda x: x.get('website'),
         },
     },
-    # -- schema.org profile owners, see _ld_person --
+    # -- schema.org profile owners, see _ld_owner --
     '35photo': _ld_scheme('35photo.pro', ['35photo.pro/', '#profilepage']),
     'ADPList': _ld_scheme('adplist.org', ['adplist.org/mentors/', 'application/ld+json']),
     'Audiomack': _ld_scheme('audiomack.com', ['i.audiomack.com', '"MusicGroup"'],

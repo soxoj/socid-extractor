@@ -7,7 +7,7 @@ import pytest
 
 from socid_extractor import extract
 from socid_extractor.schemes import (
-    _http_links, _inertia_object, _ld_person, _next_object, _nuxt_object, _rsc_object, _url_tail,
+    _http_links, _inertia_object, _ld_owner, _next_object, _nuxt_object, _rsc_object, _url_tail,
 )
 
 
@@ -32,12 +32,12 @@ PERSON = {'@type': 'Person', 'name': 'Jo Example', 'url': 'https://luma.com/user
     [{'@type': 'ProfilePage', 'mainEntity': {'@type': 'Person', '@id': '#p'}}, PERSON],
 ])
 def test_ld_person_is_found_however_it_is_nested(nodes):
-    assert _ld_person(ld(*nodes))['name'] == 'Jo Example'
+    assert _ld_owner(ld(*nodes))['name'] == 'Jo Example'
 
 
 def test_ld_person_ignores_the_site_and_broken_blocks():
-    assert _ld_person(ld({'@type': 'Organization', 'name': 'Luma'})) == {}
-    assert _ld_person('<script type="application/ld+json">{oops</script>') == {}
+    assert _ld_owner(ld({'@type': 'Organization', 'name': 'Luma'})) == {}
+    assert _ld_owner('<script type="application/ld+json">{oops</script>') == {}
 
 
 def test_ld_scheme():
