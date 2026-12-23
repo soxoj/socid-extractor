@@ -1268,6 +1268,103 @@ def _phpbb_subsilver_member(page):
     }
 
 
+def _nl_datetime(text):
+    """'14 augustus 2016 09:01' -> '2016-08-14 09:01' (time part optional)."""
+    m = re.search(r'(\d{1,2}) ([a-z]+) (\d{4})(?: (\d{1,2}:\d{2}))?', text or '')
+    if not m or m.group(2) not in _NL_MONTHS:
+        return None
+    date = '%s-%02d-%02d' % (m.group(3), _NL_MONTHS[m.group(2)], int(m.group(1)))
+    return date + (' ' + m.group(4) if m.group(4) else '')
+
+
+def _partyflock_user(page):
+    def row(label):
+        m = re.search(r'<td class="field">%s</td><td>(.*?)</td>' % label, page, re.S)
+        return re.sub(r'<[^>]+>', '', m.group(1)).strip() if m else None
+
+    name = re.search(r'<h1 itemprop="name"[^>]*><a rel="me" href="/user/(\d+):[^"]*">([^<]+)</a>', page)
+    if not name:
+        return {}
+    city = re.search(r'itemprop="addressLocality">\s*<a[^>]*>([^<]+)</a>', page)
+    region = re.search(r'itemprop="addressRegion">\s*<a[^>]*>([^<]+)</a>', page)
+    country = re.search(r'itemprop="addressCountry">\s*<a[^>]*>([^<]+)</a>', page)
+    events = re.search(r'/archive#archive">(\d+)</a>\s*</td>\s*<td[^>]*>&middot;</td>\s*<td>\s*<a[^>]*>evenementen bezocht', page)
+    return {
+        'uid': name.group(1),
+        'username': html.unescape(name.group(2)),
+        'city': city and html.unescape(city.group(1)),
+        'location': ', '.join(html.unescape(x.group(1)) for x in (city, region) if x) or None,
+        'country': country and html.unescape(country.group(1)),
+        'gender': row('Geslacht'),
+        'created_at': _nl_datetime(row('Lid sinds')),
+        'status': row('Status'),
+        'latest_activity_at': _nl_datetime(row('Laatst hier')),
+        'partyflock_events_count': events and events.group(1),
+    }
+
+
+def _newsifier_user(page):
+    person = None
+    for block in re.findall(r'<script type="application/ld\+json"[^>]*>(.*?)</script>', page, re.S):
+        try:
+            data = json.loads(block)
+        except ValueError:
+            continue
+        if isinstance(data, dict) and 'ProfilePage' in (data.get('@type') or []):
+            person = data.get('mainEntity') or {}
+    if not person:
+        return {}
+    image = person.get('image')
+    out = {
+        'username': person.get('name'),
+        'image': image.get('url') if isinstance(image, dict) else image,
+        'links': [person['url']] if person.get('url') else None,
+    }
+    # The member's latest comments come embedded in the Next.js payload, each
+    # carrying the author's numeric id and the likes the member has received.
+    name = re.escape(json.dumps(person.get('name', ''))[1:-1])
+    comment = re.search(r'\\"username\\":\\"%s\\",\\"user_id\\":(\d+),\\"user_likes\\":(\d+)' % name, page)
+    if comment:
+        out['uid'] = comment.group(1)
+        out['likes_count'] = comment.group(2)
+        latest = re.search(r'\\"created_at\\":\\"([0-9T:.\-]+Z)\\"', page[comment.start():])
+        if latest:
+            out['latest_activity_at'] = latest.group(1)
+    return out
+
+
+def _pepper_user(page):
+    start = page.find('window.__INITIAL_STATE__ = ')
+    if start < 0:
+        return {}
+    try:
+        state, _ = json.JSONDecoder().raw_decode(page[start + len('window.__INITIAL_STATE__ = '):])
+    except ValueError:
+        return {}
+    user = state.get('user') if isinstance(state, dict) else None
+    if not isinstance(user, dict) or not user.get('userId'):
+        return {}
+    stats = user.get('userStats') or {}
+    avatar = user.get('avatar') or {}
+    image = None
+    if avatar.get('path') and avatar.get('name'):
+        image = 'https://static.pepper.com/%s/%s/re/300x300/qt/60/%s.%s' % (
+            avatar['path'], avatar['name'], avatar['name'], avatar.get('ext', 'jpg'))
+    return {
+        'uid': str(user['userId']),
+        'username': user.get('username'),
+        'image': image,
+        'role': user.get('title'),
+        'created_at': parse_datetime(user.get('createdAt')),
+        'is_private': user.get('isUserProfileHidden'),
+        'pepper_deals_count': stats.get('activeDealsCount'),
+        'comments_count': stats.get('commentCount'),
+        'likes_count': stats.get('likeCount'),
+        'follower_count': stats.get('followerCount'),
+        'badge_count': stats.get('badgeCount'),
+    }
+
+
 def _instagram_profile(page):
     """The profile Instagram's logged-out profile page preloads for its Relay
     store: a <script type="application/json"> whose query result holds
@@ -7371,6 +7468,77 @@ schemes = {
             'posts_count': lambda x: x.get('posts_count'),
             'role': lambda x: x.get('role'),
             'website': lambda x: x.get('website'),
+        },
+    },
+    'Partyflock user': {
+        'url_hints': ('partyflock.nl',),
+        'flags': ['partyflock', '<h1 itemprop="name"', 'class="field">Lid sinds'],
+        'regex': r'^([\s\S]+)$',
+        'extract_json': True,
+        'transforms': [
+            _partyflock_user,
+            json.dumps,
+        ],
+        'fields': {
+            'uid': lambda x: x.get('uid'),
+            'username': lambda x: x.get('username'),
+            'city': lambda x: x.get('city'),
+            'location': lambda x: x.get('location'),
+            'country': lambda x: x.get('country'),
+            'gender': lambda x: x.get('gender'),
+            'created_at': lambda x: x.get('created_at'),
+            'status': lambda x: x.get('status'),
+            'latest_activity_at': lambda x: x.get('latest_activity_at'),
+            'partyflock_events_count': lambda x: x.get('partyflock_events_count'),
+        },
+    },
+    'YouNow broadcast info API': {
+        'url_hints': ('api.younow.com',),
+        'flags': ['"errorCode"', '"userId"', '"errorMsg"'],
+        'regex': r'^(\{[\s\S]+\})$',
+        'extract_json': True,
+        'fields': {
+            'uid': lambda x: x.get('userId'),
+            'username': lambda x: x.get('profile') or x.get('username'),
+        },
+    },
+    'Newsifier user': {
+        'flags': ['newsifier', '"ProfilePage"', 'initialComments'],
+        'regex': r'^([\s\S]+)$',
+        'extract_json': True,
+        'transforms': [
+            _newsifier_user,
+            json.dumps,
+        ],
+        'fields': {
+            'uid': lambda x: x.get('uid'),
+            'username': lambda x: x.get('username'),
+            'image': lambda x: x.get('image'),
+            'likes_count': lambda x: x.get('likes_count'),
+            'latest_activity_at': lambda x: x.get('latest_activity_at'),
+            'links': lambda x: x.get('links'),
+        },
+    },
+    'Pepper user': {
+        'flags': ['window.__INITIAL_STATE__', '"userStats"', 'user.profile.show'],
+        'regex': r'^([\s\S]+)$',
+        'extract_json': True,
+        'transforms': [
+            _pepper_user,
+            json.dumps,
+        ],
+        'fields': {
+            'uid': lambda x: x.get('uid'),
+            'username': lambda x: x.get('username'),
+            'image': lambda x: x.get('image'),
+            'role': lambda x: x.get('role'),
+            'created_at': lambda x: x.get('created_at'),
+            'is_private': lambda x: x.get('is_private'),
+            'pepper_deals_count': lambda x: x.get('pepper_deals_count'),
+            'comments_count': lambda x: x.get('comments_count'),
+            'likes_count': lambda x: x.get('likes_count'),
+            'follower_count': lambda x: x.get('follower_count'),
+            'badge_count': lambda x: x.get('badge_count'),
         },
     },
     'Discogs user page': {

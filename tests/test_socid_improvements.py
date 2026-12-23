@@ -3199,6 +3199,69 @@ def test_scheme_names_are_unique():
     raise AssertionError('the schemes dict literal was not found in schemes.py')
 
 
+def test_partyflock_user_fixture():
+    """Dutch dates become ISO; a profile without a region keeps the city alone."""
+    page = '''<meta property="og:image" content="https://static.partyflock.nl/logo.png" />
+    <h1 itemprop="name" class="nowrap"><a rel="me" href="/user/42:Jan">Jan</a></h1>
+    <tbody itemprop="address"><tr><td class="field">Woonplaats</td><td><span itemprop="addressLocality">
+    <a href="/city/1:Amsterdam">Amsterdam</a></span></td></tr></tbody>
+    <tr><td class="field">Lid sinds</td><td>3 maart 2010 08:15</td></tr>
+    <tr><td class="field">Laatst hier</td><td><b>1 januari 2026 09:05</b></td></tr>
+    <tr><td class="right"><a href="/user/42/archive#archive">7</a></td><td class="tsep">&middot;</td>
+    <td><a href="/user/42/archive#archive">evenementen bezocht</a></td></tr>'''
+    info = extract(page)
+    assert info['_extractor'] == 'Partyflock user'
+    assert info['uid'] == '42'
+    assert info['location'] == 'Amsterdam'
+    assert info['created_at'] == '2010-03-03 08:15'
+    assert info['latest_activity_at'] == '2026-01-01 09:05'
+    assert info['partyflock_events_count'] == '7'
+
+
+def test_partyflock_user_without_events():
+    """The events row is only there for members who attended one."""
+    page = '''<img src="https://static.partyflock.nl/logo.png" />
+    <h1 itemprop="name" class="nowrap"><a rel="me" href="/user/43:Piet">Piet</a></h1>
+    <tr><td class="field">Lid sinds</td><td>3 maart 2010 08:15</td></tr>'''
+    info = extract(page)
+    assert info['uid'] == '43'
+    assert info['created_at'] == '2010-03-03 08:15'
+    assert 'partyflock_events_count' not in info
+
+
+def test_newsifier_user_fixture():
+    """The id comes from the member's own comment; a member without comments
+    still gives the name from the ProfilePage block."""
+    ld = ('<script type="application/ld+json">{"@type":["Person","ProfilePage"],'
+          '"mainEntity":{"@type":"Person","name":"Jan","url":"https://example.nl/user/Jan"}}</script>')
+    comments = ('self.__next_f.push([1,"{\\"initialComments\\":[{\\"id\\":9,\\"username\\":\\"Jan\\",'
+                '\\"user_id\\":77,\\"user_likes\\":12,\\"created_at\\":\\"2026-12-21T16:19:50.000Z\\"}]}"])')
+    info = extract('<script src="https://newsifier.nl/js/script.js"></script>' + ld + comments)
+    assert info['_extractor'] == 'Newsifier user'
+    assert info['uid'] == '77'
+    assert info['likes_count'] == '12'
+    assert info['latest_activity_at'] == '2026-12-21T16:19:50.000Z'
+
+    quiet = extract('<script src="https://newsifier.nl/js/script.js"></script>' + ld
+                    + 'self.__next_f.push([1,"{\\"initialComments\\":[]}"])')
+    assert quiet['username'] == 'Jan'
+    assert 'uid' not in quiet
+
+
+def test_pepper_user_fixture():
+    """Join date is a Unix time; stats come from userStats."""
+    state = {'pagination': {'routeName': 'user.profile.show'},
+             'user': {'userId': '7', 'username': 'Jan', 'createdAt': 1414079300, 'title': None,
+                      'isUserProfileHidden': True, 'avatar': {},
+                      'userStats': {'activeDealsCount': 3, 'commentCount': 4, 'likeCount': 5,
+                                    'followerCount': 6, 'badgeCount': 2}}}
+    info = extract('<script>window.__INITIAL_STATE__ = %s;</script>' % json.dumps(state))
+    assert info['_extractor'] == 'Pepper user'
+    assert info['uid'] == '7'
+    assert info['created_at'] == '2014-10-23 15:48:20 UTC'
+    assert info['is_private'] == 'True'
+    assert info['pepper_deals_count'] == '3'
+    assert 'image' not in info and 'role' not in info
 def test_parse_sends_the_user_agent_a_scheme_asks_for(monkeypatch):
     """chess.com's API and Snapchat 403 a browser User-Agent from a
     non-browser client; parse() sends theirs by default, a caller's wins."""
