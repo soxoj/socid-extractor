@@ -135,6 +135,24 @@ tweakers_karma_status # Tweakers, the rank its karma earns ("Karmastatus")
 tweakers_subscription # Tweakers, the paid plan shown on the profile ("Abonnement")
 partyflock_events_count # Partyflock, parties the member marked as visited
 pepper_deals_count    # Pepper (mydealz, hotukdeals, dealabs, ...), deals the member posted
+bandcamp_collection_count  # Bandcamp, releases in the fan's collection
+bandcamp_wishlist_count    # Bandcamp, releases on the fan's wishlist
+bandcamp_following_artists_count  # Bandcamp, artists and labels the fan follows
+                                  # (following_count is the fans they follow)
+discogs_collection_count   # Discogs, releases in the collection ("In Collection")
+discogs_wantlist_count     # Discogs, releases in the wantlist ("In Wantlist")
+discogs_contributions_count  # Discogs, database submissions ("Contributed")
+discogs_images_count       # Discogs, release images the user uploaded
+discogs_lists_count        # Discogs, public lists the user made
+digitalocean_questions_count  # DigitalOcean Community, questions asked
+genius_annotations_count   # Genius, lyric annotations written
+kickstarter_backed_count   # Kickstarter, projects backed
+osm_notes_count            # OpenStreetMap, map notes opened
+osm_traces_count           # OpenStreetMap, GPS traces uploaded
+rubygems_gems_count        # RubyGems, gems the account owns
+rubygems_downloads_count   # RubyGems, total downloads of those gems
+speedrun_runs_count        # Speedrun.com, runs submitted
+strava_subscription        # Strava, the plan behind the profile badge ("Free", "Subscriber")
 
 # Wrong -- should use standard names:
 xvideos_user_id       # -> uid

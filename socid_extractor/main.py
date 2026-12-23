@@ -1,6 +1,7 @@
 import html as html_module
 import logging
 from http.cookies import SimpleCookie
+from urllib.parse import urlparse
 
 from .schemes import *
 from .postprocessor import POSTPROCESSORS
@@ -20,9 +21,24 @@ HEADERS = {
 PROCESS_ERRORS = (AttributeError, KeyError, IndexError, TypeError, ValueError)
 
 
+def request_headers_for(url):
+    """Headers the schemes ask for when fetching this URL: a scheme lists the
+    hosts in 'request_hosts' (subdomains included) and what to send in
+    'request_headers', e.g. a User-Agent a site does not answer with a 403."""
+    host = (urlparse(url).hostname or '').lower()
+    found = {}
+    for scheme_data in schemes.values():
+        hosts = scheme_data.get('request_hosts') or ()
+        if any(host == h or host.endswith('.' + h) for h in hosts):
+            found.update(scheme_data.get('request_headers') or {})
+    return found
+
+
 def parse(url, cookies_str='', timeout=10, headers={}):
     cookies = parse_cookies(cookies_str)
+    # the defaults, then what the schemes ask for this host, then the caller's
     req_headers = dict(HEADERS)
+    req_headers.update(request_headers_for(url))
     req_headers.update(headers)
     logging.debug(req_headers)
 
