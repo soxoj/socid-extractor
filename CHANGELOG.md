@@ -4,6 +4,7 @@
 
 * XenForo: the username no longer carries the member title ("New member") or a badge such as a verified tick on themes that put them next to or inside the name.
 * Allow `python-dateutil` 4.x.
+* Fix `--cookie-jar` dropping cookies when a domain has cookies for more than one path.
 
 ## [0.1.2] - 2026-11-20
 **Highlights:**

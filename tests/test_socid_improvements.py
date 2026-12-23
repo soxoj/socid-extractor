@@ -10,9 +10,21 @@ from socid_extractor.main import extract, mutate_url
 from socid_extractor.postprocessor import Gravatar, StripInvalidGravatarUrls
 from socid_extractor.schemes import schemes
 from socid_extractor.utils import (
+    import_cookiejar,
     imgur_profile_avatar_url, is_bare_gravatar_root_url, is_valid_gravatar_email_hash,
     safe_deep_get, extract_next_data, next_data_page_props,
 )
+
+
+def test_import_cookiejar_reads_cookies_of_every_path(tmp_path):
+    jar = tmp_path / 'cookies.txt'
+    jar.write_text(
+        '# Netscape HTTP Cookie File\n'
+        '.example.com\tTRUE\t/accounts\tFALSE\t0\tlang\ten\n'
+        '.example.com\tTRUE\t/\tFALSE\t0\tsessionid\tabc\n'
+        '.example.org\tTRUE\t/\tFALSE\t0\ttoken\txyz\n'
+    )
+    assert import_cookiejar(str(jar)) == {'lang': 'en', 'sessionid': 'abc', 'token': 'xyz'}
 
 
 def test_tiktok_hydration_script_extracts_user_and_stats():
