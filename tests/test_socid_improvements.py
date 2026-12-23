@@ -3251,3 +3251,95 @@ def test_pepper_user_fixture():
     assert info['is_private'] == 'True'
     assert info['pepper_deals_count'] == '3'
     assert 'image' not in info and 'role' not in info
+
+
+def test_pixelfed_profile_fixture():
+    """Newer Pixelfed keeps the id only in the avatar path; a default avatar is dropped."""
+    page = '''<meta name="csrf-token" content="x"><meta property="og:type" content="profile">
+    <meta property="og:title" content="Jan Jansen (@jan@pixel.example)">
+    <meta property="og:description" content="1,204 Posts, 3 Following, 45 Followers · Fotograaf">
+    <meta property="og:image" content="https://pixel.example/storage/avatars/000/000/000/000/000/001/7/a_avatar.jpg?v=1">'''
+    info = extract(page)
+    assert info['_extractor'] == 'Pixelfed profile'
+    assert info['uid'] == '17'
+    assert info['username'] == 'jan'
+    assert info['fullname'] == 'Jan Jansen'
+    assert info['posts_count'] == '1204'
+    assert info['follower_count'] == '45'
+    assert info['bio'] == 'Fotograaf'
+    default = page.replace('storage/avatars/000/000/000/000/000/001/7/a_avatar.jpg', 'storage/avatars/default.jpg')
+    info = extract(default)
+    assert 'uid' not in info
+    assert 'image' not in info
+
+
+def test_pixelfed_profile_ignores_mastodon():
+    """Mastodon has the same og title shape but no Laravel csrf meta."""
+    page = '''<meta property="og:type" content="profile">
+    <meta property="og:title" content="Jan Jansen (@jan@social.example)">
+    <meta property="og:description" content="1 Posts, 3 Following, 45 Followers">'''
+    assert extract(page).get('_extractor') != 'Pixelfed profile'
+
+
+def test_escapetalk_profile_fixture():
+    """The join date is day-month-year."""
+    page = '''<link rel="canonical" href="https://escapetalk.nl/profiel/jan"/>
+    <div class="title"> <h1>Jan</h1> </div>
+    <div class="item-category"> <h3>Lid sinds</h3> <p>05-03-2021</p> </div>
+    <p class="label"> <i class="fas fa-door-closed"></i> 12
+        kamers gespeeld </p>
+    <p class="label"> <i class="fas fa-comment"></i> 4 reviews </p>'''
+    info = extract(page)
+    assert info['_extractor'] == 'Escapetalk profile'
+    assert info['created_at'] == '2021-03-05'
+    assert info['escapetalk_rooms_count'] == '12'
+    assert info['reviews_count'] == '4'
+
+
+def test_frfans_profile_fixture():
+    """The join date is written out in Dutch."""
+    page = '''<title>Profiel jan - FR-Fans.nl</title> <h1 class="header lh-1"> jan </h1>
+    <time class="small" datetime="2025-01-02">Laatst online 1 jaar geleden </time>
+    <span class="small"> Lid sinds </span> </div> <div class="col-auto">
+    <time class="small" datetime="3 maart 2019"> 3 maart 2019 </time>'''
+    info = extract(page)
+    assert info['_extractor'] == 'FR-Fans profile'
+    assert info['latest_activity_at'] == '2025-01-02'
+    assert info['created_at'].startswith('2019-03-03')
+
+
+def test_bierista_profile_fixture():
+    page = '''<link rel="canonical" href="https://bierista.nl/profiles/jan.jansen" />
+    <h1>Jan Jansen <small>Utrecht, Nederland</small></h1> <strong>Bierista</strong> -
+    <span>2 Badges</span> - <span>150 Biercoins</span> - <span>1 Review</span> </div>'''
+    info = extract(page)
+    assert info['_extractor'] == 'Bierista profile'
+    assert info['username'] == 'jan.jansen'
+    assert info['badge_count'] == '2'
+    assert info['bierista_coins'] == '150'
+    assert info['reviews_count'] == '1'
+
+
+def test_phpbb_profile_canonical_fallback_fixture():
+    """Without the author search link the id comes from the canonical URL."""
+    page = '''<link rel="canonical" href="https://forum.example/memberlist.php?mode=viewprofile&amp;u=42">
+    <body id="phpbb"><a href="./memberlist.php?mode=viewprofile&u=42">x</a>
+    <dl class="left-box details profile-details"> <dt>Gebruikersnaam:</dt> <dd> <span>Jan</span> </dd> </dl>
+    <dl class="details"> </dl>
+    <dl class="details"> <dt>Lid geworden op:</dt> <dd>ma 1 jan 2018, 10:00</dd>
+    <dt>Aantal berichten:</dt> <dd>15 <br />(0.1% van alle berichten)</dd> </dl>'''
+    info = extract(page)
+    assert info['_extractor'] == 'phpBB'
+    assert info['uid'] == '42'
+    assert info['username'] == 'Jan'
+    assert info['created_at'] == 'ma 1 jan 2018, 10:00'
+    assert info['posts_count'] == '15'
+
+
+def test_phpbb_profile_skips_commented_rows():
+    """A row a skin comments out is not read as the member's name."""
+    page = '''<link rel="canonical" href="https://forum.example/memberlist.php?mode=viewprofile&amp;u=42">
+    <body id="phpbb"><a href="./memberlist.php?mode=viewprofile&u=42">x</a>
+    <dl class="left-box details profile-details"> <!--<dt>Rang:</dt> <dd>Lid</dd>-->
+    <dt>Gebruikersnaam:</dt> <dd class="flex"> <span>Jan</span> </dd> </dl>'''
+    assert extract(page).get('username') == 'Jan'

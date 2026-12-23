@@ -135,6 +135,8 @@ tweakers_karma_status # Tweakers, the rank its karma earns ("Karmastatus")
 tweakers_subscription # Tweakers, the paid plan shown on the profile ("Abonnement")
 partyflock_events_count # Partyflock, parties the member marked as visited
 pepper_deals_count    # Pepper (mydealz, hotukdeals, dealabs, ...), deals the member posted
+escapetalk_rooms_count # Escapetalk, escape rooms the member has played
+bierista_coins        # Bierista, the site's points for reviews and activity
 
 # Wrong -- should use standard names:
 xvideos_user_id       # -> uid

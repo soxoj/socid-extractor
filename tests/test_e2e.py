@@ -2236,3 +2236,50 @@ def test_pepper_user():
     assert info.get('username') == 'blue'
     assert info.get('created_at') == '2020-06-26 09:55:14 UTC'
     assert info.get('is_private') == 'False'
+
+
+def test_pixelfed_profile():
+    """Pixelfed profile"""
+    info = extract(parse('https://fotofed.nl/ruud')[0])
+
+    assert info.get('uid') == '401382138514382849'
+    assert info.get('username') == 'ruud'
+    assert info.get('fullname')
+    assert int(info.get('follower_count')) > 0
+
+
+@pytest.mark.rate_limited  # Cloudflare challenges plain requests now and then
+def test_escapetalk_profile():
+    """Escapetalk profile"""
+    info = extract(parse('https://escapetalk.nl/profiel/ironval')[0])
+
+    assert info.get('username') == 'Ironval'
+    assert info.get('created_at') == '2022-11-01'
+    assert int(info.get('escapetalk_rooms_count')) > 0
+
+
+def test_frfans_profile():
+    """FR-Fans profile"""
+    info = extract(parse('https://www.fr-fans.nl/profiel/feyenaarder')[0])
+
+    assert info.get('username') == 'feyenaarder'
+    assert info.get('created_at') == '2021-08-27'
+    assert info.get('latest_activity_at')
+
+
+def test_bierista_profile():
+    """Bierista profile"""
+    info = extract(parse('https://bierista.nl/profiles/finja.oldenhage')[0])
+
+    assert info.get('username') == 'finja.oldenhage'
+    assert info.get('fullname') == 'Finja Oldenhage'
+    assert info.get('location')
+
+
+def test_phpbb_profile_without_guest_search():
+    """phpBB profile on a board that hides search from guests"""
+    info = extract(parse('https://www.ovinnederland.nl/memberlist.php?mode=viewprofile&u=71')[0])
+
+    assert info.get('uid') == '71'
+    assert info.get('username') == 'Meltrain'
+    assert info.get('created_at')

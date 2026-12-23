@@ -688,12 +688,23 @@ def _phpbb_profile(page):
         })
 
     # the profile page: its owner is the first row of the details list
-    details = re.search(r'<dl class="left-box details profile-details">[\s\S]*?<dd>([\s\S]*?)</dd>', page)
+    # skins comment out rows they hide (KVR Audio keeps <!--<dd>rank</dd>-->)
+    # and give the cells classes, so comments go first and any <dd> counts
+    details = re.search(r'<dl class="left-box details profile-details">[\s\S]*?<dd\b[^>]*>([\s\S]*?)</dd>',
+                        re.sub(r'<!--[\s\S]*?-->', '', page))
     uid = _search_group(r'href="[^"]*search\.php\?author_id=(\d+)', page)
+    if uid:
+        # the block that holds the search link starts with the join date
+        activity = re.search(r'<dl class="details">(?:(?!</dl>)[\s\S])*?author_id=' + uid, page)
+    else:
+        # boards that keep search from guests drop that link; the page's own
+        # canonical URL still names the member, and the join date opens the
+        # last details block that has any rows
+        uid = _search_group(r'<link rel="canonical" href="[^"]*memberlist\.php\?mode=viewprofile(?:&amp;|&)u=(\d+)"', page)
+        blocks = [b for b in re.findall(r'<dl class="details">[\s\S]*?</dl>', page) if '<dd>' in b]
+        activity = re.search(r'[\s\S]+', blocks[-1]) if blocks else None
     if not details or not uid:
         return '{}'
-    # the block that holds the search link starts with the join date
-    activity = re.search(r'<dl class="details">(?:(?!</dl>)[\s\S])*?author_id=' + uid, page)
     return json.dumps({
         'uid': uid,
         'username': text(details.group(1)),
@@ -1329,6 +1340,78 @@ def _newsifier_user(page):
         if latest:
             out['latest_activity_at'] = latest.group(1)
     return out
+
+
+def _pixelfed_profile(page):
+    """Read a Pixelfed profile page; the counts and names sit in its og tags."""
+    title = re.search(r'property="og:title" content="([^"]+?) \(@([^)@"]+)(?:@[^)"]+)?\)"', page)
+    if not title:
+        return {}
+    desc = re.search(r'property="og:description" content="([^"]*)"', page)
+    desc = html.unescape(desc.group(1)) if desc else ''
+    counts = re.match(r'([\d,.]+) Posts, ([\d,.]+) Following, ([\d,.]+) Followers(?: · ([\s\S]*))?', desc)
+    image = _search_group(r'property="og:image" content="([^"]+)"', page)
+    # older versions name the id outright; newer ones keep it only in the
+    # avatar path, which splits the id into groups of digits
+    uid = _search_group(r'<profile[^>]*profile-id="(\d+)"', page)
+    if not uid and image:
+        path = _search_group(r'/storage/avatars/((?:\d+/)+)', image)
+        uid = re.sub(r'\D', '', path).lstrip('0') or None if path else None
+    if image and '/avatars/default' in image:
+        image = None
+    number = lambda v: re.sub(r'\D', '', v) if v else None
+    return {
+        'uid': uid,
+        'username': title.group(2),
+        'fullname': html.unescape(title.group(1)),
+        'image': image,
+        'bio': counts.group(4).strip() or None if counts and counts.group(4) else None,
+        'posts_count': number(counts.group(1)) if counts else None,
+        'following_count': number(counts.group(2)) if counts else None,
+        'follower_count': number(counts.group(3)) if counts else None,
+    }
+
+
+def _escapetalk_profile(page):
+    name = _search_group(r'<div class="title">\s*<h1>([^<]+)</h1>', page)
+    if not name:
+        return {}
+    date = re.search(r'<h3>Lid sinds</h3>\s*<p>(\d{2})-(\d{2})-(\d{4})</p>', page)
+    return {
+        'username': html.unescape(name).strip(),
+        'created_at': '%s-%s-%s' % (date.group(3), date.group(2), date.group(1)) if date else None,
+        'escapetalk_rooms_count': _search_group(r'</i>\s*(\d+)\s+kamers gespeeld', page),
+        'reviews_count': _search_group(r'fa-comment"></i>\s*(\d+)\s+reviews', page),
+    }
+
+
+def _frfans_profile(page):
+    name = _search_group(r'<h1 class="header lh-1">\s*([^<]+?)\s*</h1>', page)
+    if not name:
+        return {}
+    seen = _search_group(r'<time[^>]*datetime="([\d-]+)"[^>]*>\s*Laatst online', page)
+    joined = _search_group(r'Lid sinds\s*</span>[\s\S]{0,200}?<time[^>]*datetime="([^"]+)"', page)
+    return {
+        'username': html.unescape(name),
+        'latest_activity_at': seen,
+        'created_at': _nl_datetime(joined) or joined,
+    }
+
+
+def _bierista_profile(page):
+    head = re.search(r'<h1>([^<]+?)\s*<small>([^<]*)</small></h1>\s*<strong>[^<]*</strong>([\s\S]{0,300}?)</div>', page)
+    slug = _search_group(r'<link rel="canonical" href="https://bierista\.nl/profiles/([^"]+)"', page)
+    if not head or not slug:
+        return {}
+    stats = head.group(3)
+    return {
+        'username': slug,
+        'fullname': html.unescape(head.group(1)),
+        'location': html.unescape(head.group(2)).strip() or None,
+        'badge_count': _search_group(r'<span>(\d+) Badges?</span>', stats),
+        'bierista_coins': _search_group(r'<span>(\d+) Biercoins</span>', stats),
+        'reviews_count': _search_group(r'<span>(\d+) Reviews?</span>', stats),
+    }
 
 
 def _pepper_user(page):
@@ -6903,6 +6986,77 @@ schemes = {
             'likes_count': lambda x: x.get('likes_count'),
             'follower_count': lambda x: x.get('follower_count'),
             'badge_count': lambda x: x.get('badge_count'),
+        },
+    },
+    'Pixelfed profile': {
+        # Pixelfed is self-hosted and versions differ: what all of them share,
+        # and Mastodon profiles lack, is Laravel's csrf-token meta next to an
+        # og profile titled "Name (@handle)"
+        'flags': ['<meta name="csrf-token"', 'property="og:type" content="profile"', ' (@'],
+        'regex': r'^([\s\S]+)$',
+        'extract_json': True,
+        'transforms': [
+            _pixelfed_profile,
+            json.dumps,
+        ],
+        'fields': {
+            'uid': lambda x: x.get('uid'),
+            'username': lambda x: x.get('username'),
+            'fullname': lambda x: x.get('fullname'),
+            'image': lambda x: x.get('image'),
+            'bio': lambda x: x.get('bio'),
+            'posts_count': lambda x: x.get('posts_count'),
+            'following_count': lambda x: x.get('following_count'),
+            'follower_count': lambda x: x.get('follower_count'),
+        },
+    },
+    'Escapetalk profile': {
+        'url_hints': ('escapetalk.nl',),
+        'flags': ['escapetalk.nl/profiel/', '<h3>Lid sinds</h3>', 'kamers gespeeld'],
+        'regex': r'^([\s\S]+)$',
+        'extract_json': True,
+        'transforms': [
+            _escapetalk_profile,
+            json.dumps,
+        ],
+        'fields': {
+            'username': lambda x: x.get('username'),
+            'created_at': lambda x: x.get('created_at'),
+            'escapetalk_rooms_count': lambda x: x.get('escapetalk_rooms_count'),
+            'reviews_count': lambda x: x.get('reviews_count'),
+        },
+    },
+    'FR-Fans profile': {
+        'url_hints': ('fr-fans.nl',),
+        'flags': ['FR-Fans', 'Laatst online', 'Lid sinds'],
+        'regex': r'^([\s\S]+)$',
+        'extract_json': True,
+        'transforms': [
+            _frfans_profile,
+            json.dumps,
+        ],
+        'fields': {
+            'username': lambda x: x.get('username'),
+            'latest_activity_at': lambda x: x.get('latest_activity_at'),
+            'created_at': lambda x: x.get('created_at'),
+        },
+    },
+    'Bierista profile': {
+        'url_hints': ('bierista.nl',),
+        'flags': ['bierista.nl/profiles/', 'Biercoins'],
+        'regex': r'^([\s\S]+)$',
+        'extract_json': True,
+        'transforms': [
+            _bierista_profile,
+            json.dumps,
+        ],
+        'fields': {
+            'username': lambda x: x.get('username'),
+            'fullname': lambda x: x.get('fullname'),
+            'location': lambda x: x.get('location'),
+            'badge_count': lambda x: x.get('badge_count'),
+            'bierista_coins': lambda x: x.get('bierista_coins'),
+            'reviews_count': lambda x: x.get('reviews_count'),
         },
     },
 }
