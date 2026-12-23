@@ -2293,6 +2293,9 @@ def test_luma():
     assert 'linkedin.com' in info.get('links')
 
 
+# GitHub runners get a page without the profile (#357, 23.12.2026, after three
+# reruns); our own machine gets it every time.
+@pytest.mark.github_failed
 def test_magic_ly():
     """Magic.ly"""
     info = extract(parse('https://magic.ly/john')[0])
@@ -2618,6 +2621,9 @@ def test_choko_link():
     assert 'instagram.com/forgedsteeltools' in info.get('links')
 
 
+# GitHub runners get a page without the profile (#357, 23.12.2026, after three
+# reruns); our own machine gets it every time.
+@pytest.mark.github_failed
 def test_the_storygraph():
     """The StoryGraph"""
     info = extract(parse('https://app.thestorygraph.com/profile/nadia')[0])

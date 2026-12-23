@@ -295,7 +295,7 @@
 290 | Know Your Meme | [know_your_meme](https://github.com/soxoj/socid-extractor/search?q=test_know_your_meme) |  |
 291 | Leanpub | [leanpub](https://github.com/soxoj/socid-extractor/search?q=test_leanpub) |  |
 292 | Luma | [luma](https://github.com/soxoj/socid-extractor/search?q=test_luma) |  |
-293 | Magic.ly | [magic_ly](https://github.com/soxoj/socid-extractor/search?q=test_magic_ly) |  |
+293 | Magic.ly | [magic_ly](https://github.com/soxoj/socid-extractor/search?q=test_magic_ly) | requests from GitHub Actions CI servers are blocked |
 294 | Musicboard | [musicboard](https://github.com/soxoj/socid-extractor/search?q=test_musicboard) |  |
 295 | Rutube | [rutube](https://github.com/soxoj/socid-extractor/search?q=test_rutube) |  |
 296 | SlideServe | [slideserve](https://github.com/soxoj/socid-extractor/search?q=test_slideserve) |  |
@@ -338,7 +338,7 @@
 333 | F2F | [f2f](https://github.com/soxoj/socid-extractor/search?q=test_f2f) |  |
 334 | SoFurry | [sofurry](https://github.com/soxoj/socid-extractor/search?q=test_sofurry) |  |
 335 | Choko.Link | [choko_link](https://github.com/soxoj/socid-extractor/search?q=test_choko_link) |  |
-336 | The StoryGraph | [the_storygraph](https://github.com/soxoj/socid-extractor/search?q=test_the_storygraph) |  |
+336 | The StoryGraph | [the_storygraph](https://github.com/soxoj/socid-extractor/search?q=test_the_storygraph) | requests from GitHub Actions CI servers are blocked |
 337 | Lospec | [lospec](https://github.com/soxoj/socid-extractor/search?q=test_lospec) |  |
 338 | Payhip | [payhip](https://github.com/soxoj/socid-extractor/search?q=test_payhip) | site refuses plain requests; needs browser TLS impersonation, as maigret does |
 339 | Changelog | [changelog](https://github.com/soxoj/socid-extractor/search?q=test_changelog) |  |
@@ -368,4 +368,4 @@
 363 | LinkedIn public profile | [linkedin_public_profile](https://github.com/soxoj/socid-extractor/search?q=test_linkedin_public_profile) | anti-bot / captcha / rate limiting from the site |
 364 | Issuu publisher | [issuu_publisher](https://github.com/soxoj/socid-extractor/search?q=test_issuu_publisher), [issuu_publisher_rsc](https://github.com/soxoj/socid-extractor/search?q=test_issuu_publisher_rsc) |  |
 
-The table has been updated at 2026-12-23 13:28:22.427758 UTC
+The table has been updated at 2026-12-23 13:50:38.877988 UTC
