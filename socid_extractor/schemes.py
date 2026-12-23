@@ -2,6 +2,8 @@ from dateutil.parser import parse as parse_datetime_str
 import html
 import json
 import itertools
+from base64 import b64decode
+from datetime import datetime, timezone
 from urllib.parse import parse_qs, unquote, urlparse
 
 from .utils import *
@@ -1190,6 +1192,268 @@ _PATREON_FIELDS = {
     'created_at': lambda x: x['campaign']['data']['attributes']['published_at'],
     'bio': lambda x: x['campaign']['data']['attributes']['summary'],
 }
+
+
+def _ld_person(page):
+    """The profile owner in a page's JSON-LD, whichever way the site nests it.
+
+    Sites publish the same schema.org data as a bare Person, as the `mainEntity`
+    of a ProfilePage or inside an `@graph`. The node with the most properties
+    wins, since the others are usually `{"@id": ...}` stubs pointing at it.
+    `_page_url` carries the canonical address, for sites whose `url` property is
+    the member's own website.
+    """
+    found = []
+    for block in re.findall(r'<script[^>]*application/ld\+json[^>]*>([\s\S]*?)</script>', page):
+        try:
+            data = json.loads(block, strict=False)
+        except ValueError:
+            continue
+        nodes = data if isinstance(data, list) else [data]
+        for node in nodes:
+            if isinstance(node, dict) and isinstance(node.get('@graph'), list):
+                nodes = nodes + node['@graph']
+        for node in nodes:
+            if not isinstance(node, dict):
+                continue
+            if node.get('@type') == 'ProfilePage':
+                node = node.get('mainEntity')
+            if isinstance(node, dict) and node.get('@type') in ('Person', 'MusicGroup', 'RealEstateAgent'):
+                found.append(node)
+    if not found:
+        return {}
+    person = dict(max(found, key=len))
+    if not person.get('name'):
+        return {}
+    tag = re.search(r'<link[^>]*rel="canonical"[^>]*>', page) or re.search(r'<meta[^>]*"og:url"[^>]*>', page)
+    url = re.search(r'(?:href|content)="([^"]+)"', tag.group(0)) if tag else None
+    person['_page_url'] = url.group(1) if url else person.get('url') or person.get('@id')
+    return person
+
+
+def _ld_address(person):
+    address = person.get('address') or person.get('workLocation') or person.get('homeLocation') or {}
+    if isinstance(address, list):
+        address = address[0]
+    if isinstance(address, dict) and isinstance(address.get('address'), dict):
+        address = address['address']
+    return address if isinstance(address, dict) else {'name': address}
+
+
+def _ld_country(person):
+    country = _ld_address(person).get('addressCountry')
+    return country.get('name') if isinstance(country, dict) else country
+
+
+def _ld_image(person):
+    image = person.get('image')
+    if isinstance(image, list):
+        image = image[0]
+    return image.get('url') if isinstance(image, dict) else image
+
+
+def _ld_count(person, action, prop='interactionStatistic'):
+    counters = person.get(prop) or []
+    for counter in counters if isinstance(counters, list) else [counters]:
+        kind = counter.get('interactionType')
+        kind = kind.get('@type') if isinstance(kind, dict) else kind
+        if str(kind).endswith(action):
+            return counter.get('userInteractionCount')
+    return None
+
+
+def _ld_company(person):
+    works = person.get('worksFor') or []
+    works = works if isinstance(works, list) else [works]
+    return ', '.join(w['name'] for w in works if w.get('name'))
+
+
+def _url_tail(url):
+    """Last path segment of a profile address."""
+    return unquote(urlparse(url).path.rstrip('/').rsplit('/', 1)[-1]).lstrip('@')
+
+
+def _http_links(*urls):
+    """The real addresses among `urls`, in order and without repeats."""
+    return list(dict.fromkeys(u.strip() for u in urls if isinstance(u, str) and re.match(r'https?://\S+$', u.strip())))
+
+
+# Shared by the sites that describe a member in schema.org terms (`_ld_person`).
+_LD_PERSON_FIELDS = {
+    'username': lambda x: _url_tail(x['_page_url']),
+    'fullname': lambda x: x.get('name'),
+    'bio': lambda x: x.get('description'),
+    'image': _ld_image,
+    'occupation': lambda x: x.get('jobTitle'),
+    'company': _ld_company,
+    'country': lambda x: _ld_country(x) if len(_ld_country(x)) != 2 else None,
+    'country_code': lambda x: _ld_country(x) if len(_ld_country(x)) == 2 else None,
+    'city': lambda x: _ld_address(x).get('addressLocality'),
+    'links': lambda x: _http_links(*([x['sameAs']] if isinstance(x['sameAs'], str) else x['sameAs'])),
+    'follower_count': lambda x: _ld_count(x, 'FollowAction'),
+}
+
+
+def _ld_scheme(url_hint, flags, **fields):
+    return {
+        'url_hints': (url_hint,),
+        'flags': flags,
+        'regex': r'^([\s\S]+)$',
+        'extract_json': True,
+        'transforms': [_ld_person, json.dumps],
+        'fields': {k: v for k, v in {**_LD_PERSON_FIELDS, **fields}.items() if v},
+    }
+
+
+def _rsc_rows(page):
+    """Decode the rows a Next.js App Router page streams in `__next_f` chunks.
+
+    A row is `<hex id>:<json>\\n`, or `<hex id>:T<hex length>,<text>` for long
+    strings; that length counts UTF-8 bytes, so the stream is cut as bytes.
+    """
+    stream = ''.join(
+        json.loads(chunk) for chunk in re.findall(r'self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)', page)
+    ).encode('utf-8', 'replace')
+    rows, pos = {}, 0
+    head = re.compile(rb'\s*([0-9a-f]*):(?:T([0-9a-f]+),)?')
+    while pos < len(stream):
+        match = head.match(stream, pos)
+        if match and match.group(2):
+            end = match.end() + int(match.group(2), 16)
+            rows[match.group(1).decode()] = stream[match.end():end].decode('utf-8', 'replace')
+        else:
+            end = stream.find(b'\n', pos)
+            end = len(stream) if end < 0 else end + 1
+            if match:
+                try:
+                    rows[match.group(1).decode()] = json.loads(stream[match.end():end])
+                except ValueError:
+                    pass
+        pos = max(end, pos + 1)
+    return rows
+
+
+def _rsc_resolve(value, rows, depth=0):
+    """Replace React's `$` placeholders: `$undefined`, `$D<date>`, `$<row id>`."""
+    if depth > 6:
+        return value
+    if isinstance(value, dict):
+        return {k: _rsc_resolve(v, rows, depth + 1) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_rsc_resolve(v, rows, depth + 1) for v in value]
+    if isinstance(value, str) and value.startswith('$'):
+        if value == '$undefined':
+            return None
+        if value.startswith('$D'):
+            return value[2:]
+        if value.startswith('$$'):
+            return value[1:]
+        if value[1:] in rows:
+            return _rsc_resolve(rows[value[1:]], rows, depth + 1)
+    return value
+
+
+def _rsc_object(*keys):
+    """Transform: the first object in the page's RSC stream that has all `keys`."""
+    def transform(page):
+        rows = _rsc_rows(page)
+        queue = list(rows.values())
+        while queue:
+            node = queue.pop(0)
+            if isinstance(node, dict):
+                if all(k in node for k in keys):
+                    return _rsc_resolve(node, rows)
+                queue.extend(node.values())
+            elif isinstance(node, list):
+                queue.extend(node)
+        return {}
+    return transform
+
+
+def _next_object(*path):
+    """Transform: the object at `path` under `pageProps` of `__NEXT_DATA__`."""
+    def transform(page):
+        block = re.search(r'<script[^>]*id="__NEXT_DATA__"[^>]*>([\s\S]*?)</script>', page)
+        node = json.loads(block.group(1))['props'] if block else None
+        for key in path:
+            node = node.get(key) if isinstance(node, dict) else None
+        return node or {}
+    return transform
+
+
+def _inertia_object(*path):
+    """Transform: the object at `path` under `props` of an Inertia page.
+
+    The state sits in a `data-page` attribute, or since Inertia 2 in a script tag.
+    """
+    def transform(page):
+        states = [html.unescape(raw) for raw in re.findall(r'data-page="(\{[^"]+)"', page)]
+        states += re.findall(r'<script[^>]*data-page="app"[^>]*>([\s\S]*?)</script>', page)
+        for raw in states:
+            node = json.loads(raw).get('props')
+            for key in path:
+                node = node.get(key) if isinstance(node, dict) else None
+            if node:
+                return node
+        return {}
+    return transform
+
+
+def _nuxt_object(*keys):
+    """Transform: the first object with all `keys` in a `__NUXT_DATA__` payload.
+
+    Nuxt flattens its state into one array whose objects hold indexes into that
+    array; `["Reactive", n]`-style pairs are wrappers around entry `n`.
+    """
+    def transform(page):
+        block = re.search(r'<script[^>]*id="__NUXT_DATA__"[^>]*>([\s\S]*?)</script>', page)
+        table = json.loads(block.group(1)) if block else []
+
+        def resolve(index, depth=0):
+            if type(index) is not int or not 0 <= index < len(table) or depth > 8:
+                return None
+            value = table[index]
+            if isinstance(value, dict):
+                return {k: resolve(v, depth + 1) for k, v in value.items()}
+            if isinstance(value, list):
+                if value and isinstance(value[0], str):
+                    return resolve(value[1], depth + 1) if len(value) > 1 else None
+                return [resolve(v, depth + 1) for v in value]
+            return value
+
+        for i, entry in enumerate(table):
+            if isinstance(entry, dict) and all(k in entry for k in keys):
+                return resolve(i)
+        return {}
+    return transform
+
+
+def _object_scheme(url_hint, flags, transform, fields):
+    return {
+        'url_hints': (url_hint,),
+        'flags': flags,
+        'regex': r'^([\s\S]+)$',
+        'extract_json': True,
+        'transforms': [transform, json.dumps],
+        'fields': fields,
+    }
+
+
+def _bs_links(soup, selector):
+    return _http_links(*(a.get('href') for a in soup.select(selector))) or None
+
+
+def _bs_text(soup, selector):
+    node = soup.select_one(selector)
+    return node.get_text(' ', strip=True) or None if node else None
+
+
+def _ms_date(value):
+    return datetime.fromtimestamp(int(value) / 1000, timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')
+
+
+def _torre_link(person, name):
+    return next((_url_tail(i['address']) for i in person['links'] if i.get('name') == name), None)
 
 
 def _discuz_space(page):
@@ -6737,6 +7001,461 @@ schemes = {
             'posts_count': lambda x: x.get('posts_count'),
             'role': lambda x: x.get('role'),
             'website': lambda x: x.get('website'),
+        },
+    },
+    # -- schema.org profile owners, see _ld_person --
+    '35photo': _ld_scheme('35photo.pro', ['35photo.pro/', '#profilepage']),
+    'ADPList': _ld_scheme('adplist.org', ['adplist.org/mentors/', 'application/ld+json']),
+    'Audiomack': _ld_scheme('audiomack.com', ['i.audiomack.com', '"MusicGroup"'],
+                            location=lambda x: x['location']['name'], follower_count=None),
+    'Bionluk': _ld_scheme('bionluk.com', ['bgcp.bionluk.com', 'ProfilePage'],
+                          uid=lambda x: x.get('identifier'), interests=lambda x: x.get('knowsAbout')),
+    'Contra': _ld_scheme('contra.com', ['https://contra.com/', 'media.contra.com', 'application/ld+json'],
+                         username=lambda x: _url_tail(x['url']), location=lambda x: x.get('address')),
+    'Cosmos': _ld_scheme('cosmos.so', ['https://www.cosmos.so/', 'ProfilePage']),
+    'Creativepool': _ld_scheme('creativepool.com', ['img.creativepool.com', 'application/ld+json'],
+                               interests=lambda x: x.get('knowsAbout')),
+    'Fine Art America': _ld_scheme('fineartamerica.com', ['fineartamerica.com/profiles/', 'application/ld+json'],
+                                   state=lambda x: _ld_address(x).get('addressRegion')),
+    'Foriio': _ld_scheme('foriio.com', ['img.foriio.com', 'ProfilePage'],
+                         username=lambda x: x.get('alternateName')),
+    'Fstoppers': _ld_scheme('fstoppers.com', ['fstoppers.com/u/', '"Person"'],
+                            username=lambda x: _url_tail(x['@id']),
+                            state=lambda x: _ld_address(x).get('addressRegion')),
+    'Know Your Meme': _ld_scheme('knowyourmeme.com', ['kym-cdn.com', 'ProfilePage'],
+                                 uid=lambda x: x.get('identifier'),
+                                 username=lambda x: x.get('alternateName'),
+                                 posts_count=lambda x: _ld_count(x, 'WriteAction', 'agentInteractionStatistic')),
+    'Leanpub': _ld_scheme('leanpub.com', ['https://leanpub.com/u/', '#person']),
+    'Luma': _ld_scheme('luma.com', ['images.lumacdn.com', 'luma.com/user/', '"Person"']),
+    'Magic.ly': _ld_scheme('magic.ly', ['https://magicly.bio/', 'ProfilePage'],
+                           username=lambda x: x.get('alternateName')),
+    'Musicboard': _ld_scheme('musicboard.app', ['https://musicboard.app/', 'ProfilePage'],
+                             uid=lambda x: x.get('identifier'), fullname=None,
+                             username=lambda x: _url_tail(x['url'])),
+    'Rutube': _ld_scheme('rutube.ru', ['pic.rtbcdn.ru', 'ProfilePage'],
+                         videos_count=lambda x: _ld_count(x, 'WriteAction', 'agentInteractionStatistic')),
+    'SlideServe': _ld_scheme('slideserve.com', ['https://www.slideserve.com/', 'ProfilePage'],
+                             username=lambda x: x['alternateName'].lstrip('@'),
+                             location=lambda x: x['homeLocation']['name']),
+    'Wellfound': _ld_scheme('wellfound.com', ['photos.wellfound.com', '"Person"'],
+                            website=lambda x: x['url'] if 'wellfound.com' not in x['url'] else None,
+                            state=lambda x: _ld_address(x).get('addressRegion')),
+    'Werk aan de Muur': _ld_scheme('werkaandemuur.nl', ['werkaandemuur.nl', 'cdn-thumbs.ohmyprints.net', 'ProfilePage'],
+                                   username=lambda x: re.search(r'//([^./]+)\.werkaandemuur\.nl', ' '.join(x['sameAs'])).group(1)),
+    'Zillow': _ld_scheme('zillow.com', ['https://www.zillow.com/profile/', 'RealEstateAgent'],
+                         username=lambda x: _url_tail(x['_page_url']).replace(' ', '-'),
+                         phone=lambda x: x.get('telephone'), email=lambda x: x.get('email'),
+                         state=lambda x: _ld_address(x).get('addressRegion')),
+    'Zoomit.ir': _ld_scheme('zoomit.ir', ['https://www.zoomit.ir/author/', 'ProfilePage'],
+                            uid=lambda x: _url_tail(x['url']), username=lambda x: x.get('name'),
+                            fullname=None, company=None),
+    # -- public JSON APIs --
+    'Audius API': _object_scheme('api.audius.co', ['"handle_lc"', '"creator_node_endpoint"'], lambda p: json.loads(p)['data'], {
+        'uid': lambda x: x.get('user_id') or x.get('id'),
+        'username': lambda x: x.get('handle'),
+        'fullname': lambda x: x.get('name'),
+        'bio': lambda x: x.get('bio'),
+        'location': lambda x: x.get('location'),
+        'website': lambda x: x.get('website'),
+        'links': lambda x: _http_links(x.get('website'), x.get('donation')),
+        'image': lambda x: x['profile_picture']['1000x1000'],
+        'twitter_username': lambda x: x.get('twitter_handle'),
+        'instagram_username': lambda x: x.get('instagram_handle'),
+        'tiktok_username': lambda x: x.get('tiktok_handle'),
+        'is_verified': lambda x: x.get('is_verified'),
+        'created_at': lambda x: x.get('created_at'),
+        'follower_count': lambda x: x.get('follower_count'),
+        'following_count': lambda x: x.get('followee_count'),
+    }),
+    'BeatSaver API': _object_scheme('api.beatsaver.com', ['cdn.beatsaver.com/avatar', '"totalUpvotes"'], json.loads, {
+        'uid': lambda x: x.get('id'),
+        'username': lambda x: x.get('name'),
+        'bio': lambda x: x.get('description'),
+        'image': lambda x: x.get('avatar'),
+        'posts_count': lambda x: x['stats']['totalMaps'],
+        'latest_activity_at': lambda x: x['stats']['lastUpload'],
+    }),
+    'Torre API': _object_scheme('torre.ai', ['"professionalHeadline"', '"ggId"'], lambda p: json.loads(p)['person'], {
+        'uid': lambda x: x.get('ggId'),
+        'username': lambda x: x.get('publicId'),
+        'fullname': lambda x: x.get('name'),
+        'bio': lambda x: x.get('summaryOfBio'),
+        'occupation': lambda x: x.get('professionalHeadline'),
+        'image': lambda x: x.get('picture'),
+        'location': lambda x: x['location']['name'],
+        'country_code': lambda x: x['location']['countryCode'],
+        'links': lambda x: _http_links(*(i.get('address') for i in x['links'])),
+        'twitter_username': lambda x: _torre_link(x, 'twitter'),
+        'instagram_username': lambda x: _torre_link(x, 'instagram'),
+        'github_username': lambda x: _torre_link(x, 'github'),
+        'is_verified': lambda x: x.get('verified'),
+        'created_at': lambda x: x.get('created'),
+    }),
+    # -- state embedded in the page: __NEXT_DATA__, Inertia, Nuxt, RSC stream --
+    'Skool': _object_scheme('skool.com', ['__NEXT_DATA__', 'assets.skool.com', '"linkInstagram"'], _next_object('pageProps', 'currentUser'), {
+        'uid': lambda x: x.get('id'),
+        'username': lambda x: x.get('name'),
+        'fullname': lambda x: ' '.join(filter(None, (x.get('firstName'), x.get('lastName')))),
+        'bio': lambda x: x['metadata'].get('bio'),
+        'image': lambda x: x['metadata'].get('pictureProfile'),
+        'location': lambda x: x['metadata'].get('location'),
+        'website': lambda x: x['metadata'].get('linkWebsite'),
+        'links': lambda x: _http_links(*(x['metadata'].get('link' + i) for i in (
+            'Website', 'Facebook', 'Instagram', 'Linkedin', 'Twitter', 'Youtube'))),
+        'created_at': lambda x: x.get('createdAt'),
+        'updated_at': lambda x: x.get('updatedAt'),
+    }),
+    'daily.dev': _object_scheme('daily.dev', ['__NEXT_DATA__', 'media.daily.dev', '"socialLinks"'], _next_object('pageProps', 'user'), {
+        'uid': lambda x: x.get('id'),
+        'username': lambda x: x.get('username'),
+        'fullname': lambda x: x.get('name'),
+        'bio': lambda x: x.get('bio'),
+        'image': lambda x: x.get('image'),
+        'image_bg': lambda x: x.get('cover'),
+        'company': lambda x: ', '.join(c['name'] for c in x['companies']),
+        'links': lambda x: _http_links(*(i.get('url') for i in x['socialLinks'])),
+        'created_at': lambda x: x.get('createdAt'),
+    }),
+    'Cara': _object_scheme('cara.app', ['__NEXT_DATA__', '"publicCoffeeBadge"'], _next_object('pageProps', 'user'), {
+        'uid': lambda x: x.get('id'),
+        'username': lambda x: x.get('slug'),
+        'fullname': lambda x: x.get('name'),
+        'bio': lambda x: x.get('bio'),
+        'website': lambda x: x.get('website'),
+        'created_at': lambda x: x.get('createdAt'),
+        'follower_count': lambda x: x.get('followerCounter'),
+        'following_count': lambda x: x.get('followingCounter'),
+        'is_banned': lambda x: x.get('banned'),
+        'is_suspended': lambda x: x.get('suspended'),
+    }),
+    'Glass': _object_scheme('glass.photo', ['__NEXT_DATA__', 'cdn.glass.photo', '"enable_public_profile"'], _next_object('pageProps', 'fallbackData', 'user'), {
+        'uid': lambda x: x.get('id'),
+        'username': lambda x: x.get('username'),
+        'fullname': lambda x: x.get('name'),
+        'bio': lambda x: x.get('bio'),
+        'website': lambda x: x.get('website'),
+        'image': lambda x: x.get('profile828x0'),
+    }),
+    'Savee': _object_scheme('savee.com', ['__NEXT_DATA__', 'savee-cdn.com', '"followersCount"'],
+                            lambda p: next(v for k, v in _next_object('initialApolloState')(p).items()
+                                           if k.startswith('User:') and v.get('createdAt')), {
+        'uid': lambda x: x.get('_id'),
+        'username': lambda x: x.get('username'),
+        'fullname': lambda x: x.get('name'),
+        'image': lambda x: x.get('avatarURL'),
+        'created_at': lambda x: x.get('createdAt'),
+        'follower_count': lambda x: x.get('followersCount'),
+        'following_count': lambda x: x.get('followingCount'),
+        'posts_count': lambda x: x.get('itemsCount'),
+    }),
+    'Flowpage': _object_scheme('flow.page', ['__NEXT_DATA__', '"slugName"', '"profileImage"'], _next_object('pageProps', 'page'), {
+        'uid': lambda x: x.get('id'),
+        'username': lambda x: x.get('slugName'),
+        'fullname': lambda x: x.get('displayName'),
+        'email': lambda x: x.get('email'),
+        'bio': lambda x: x.get('caption'),
+        'links': lambda x: _http_links(*((i.get('actionData') or {}).get('link') for i in x['links'])),
+        'is_verified': lambda x: x.get('verified'),
+    }),
+    'MakerWorld': _object_scheme('makerworld.com', ['__NEXT_DATA__', 'bblmw.com', '"fanCount"'], _next_object('pageProps', 'userInfo'), {
+        'uid': lambda x: x.get('uid'),
+        'username': lambda x: x.get('handle'),
+        'fullname': lambda x: x.get('name'),
+        'bio': lambda x: x['personal'].get('bio'),
+        'image': lambda x: x.get('avatar'),
+        'image_bg': lambda x: x['personal'].get('backgroundUrl'),
+        'links': lambda x: _http_links(*x['personal']['links']),
+        'follower_count': lambda x: x.get('fanCount'),
+        'following_count': lambda x: x.get('followCount'),
+        'likes_count': lambda x: x.get('likeCount'),
+        'posts_count': lambda x: x['MWCount']['designCount'],
+    }),
+    'Werkspot': _object_scheme('werkspot.nl', ['__NEXT_DATA__', '"ServicePro"', '"companyNumber"'],
+                               lambda p: next(v for k, v in _next_object('apolloState')(p).items()
+                                              if k.startswith('ServicePro:')), {
+        'uid': lambda x: x.get('id'),
+        'username': lambda x: x.get('slug'),
+        'company': lambda x: x['companyProfile'].get('companyName'),
+        'bio': lambda x: x['companyProfile'].get('companyBio'),
+        'werkspot_kvk_number': lambda x: x.get('companyNumber'),
+    }),
+    'Hardcover': _object_scheme('hardcover.app', ['data-page=', 'assets.hardcover.app', 'followedUsersCount'], _inertia_object('user'), {
+        'uid': lambda x: x.get('id'),
+        'username': lambda x: x.get('username'),
+        'fullname': lambda x: x.get('name'),
+        'bio': lambda x: x.get('bio'),
+        'image': lambda x: x['image']['url'],
+        'location': lambda x: x.get('location'),
+        'links': lambda x: _http_links(*(i.get('url') for i in x['links'])),
+        'created_at': lambda x: x.get('createdAt'),
+        'follower_count': lambda x: x.get('followersCount'),
+        'following_count': lambda x: x.get('followedUsersCount'),
+    }),
+    'SavvyCal': _object_scheme('savvycal.com', ['data-page=', 'savvycal.com', '"websites"'], _inertia_object(), {
+        'uid': lambda x: x['scope'].get('id'),
+        'username': lambda x: x['scope'].get('slug'),
+        'fullname': lambda x: x['scope'].get('name'),
+        'bio': lambda x: x['profile'].get('description'),
+        'location': lambda x: x['profile'].get('location'),
+        'image': lambda x: x['scope'].get('avatarUrl'),
+        'links': lambda x: _http_links(*(i.get('url') for i in x['profile']['websites'])),
+        'is_verified': lambda x: x['profile'].get('verified'),
+    }),
+    'StackBlitz': _object_scheme('stackblitz.com', ['data-page=', 'profileProps', 'stackblitz.com/avatars'], _inertia_object('profileProps', 'user'), {
+        'uid': lambda x: x.get('id'),
+        'username': lambda x: x.get('username'),
+        'fullname': lambda x: x.get('name'),
+        'image': lambda x: x.get('avatar'),
+        'created_at': lambda x: x.get('createdAt'),
+    }),
+    'Campsite': _object_scheme('campsite.bio', ['__NUXT_DATA__', 'cdn.campsite.bio', 'socialAccounts'], _nuxt_object('campsite', 'socialAccounts'), {
+        'uid': lambda x: x['campsite']['_id']['$oid'],
+        'username': lambda x: x['campsite'].get('username') or x['campsite'].get('slug'),
+        'fullname': lambda x: x['user'].get('first_name'),
+        'links': lambda x: _http_links(*(i.get('url') for i in x['links'] + x['socialAccounts'])),
+        'created_at': lambda x: x['campsite'].get('created_at'),
+    }),
+    '8a.nu': _object_scheme('8a.nu', ['__NUXT_DATA__', 'eightAId', 'userSlug'], _nuxt_object('eightAId', 'userSlug', 'totalFollowers'), {
+        'uid': lambda x: x.get('eightAId'),
+        'username': lambda x: x.get('userSlug'),
+        'fullname': lambda x: ' '.join(filter(None, (x.get('firstName'), x.get('lastName')))),
+        'image': lambda x: x.get('avatar'),
+        'city': lambda x: x.get('city'),
+        'country': lambda x: x.get('countryName'),
+        'country_code': lambda x: x.get('country'),
+        'follower_count': lambda x: x.get('totalFollowers'),
+        'following_count': lambda x: x.get('totalFollowings'),
+        'is_private': lambda x: x.get('isPrivate'),
+    }),
+    'Petje af': _object_scheme('petjeaf.com', ['__NUXT_DATA__', 'api.petje.app', 'thanks-page'], _nuxt_object('slug', 'interval', 'thanks-page'), {
+        'uid': lambda x: x.get('id'),
+        'username': lambda x: x.get('slug'),
+        'fullname': lambda x: x.get('name'),
+        'bio': lambda x: x.get('description'),
+        'created_at': lambda x: x.get('createdAt'),
+        'updated_at': lambda x: x.get('updatedAt'),
+    }),
+    'Medal': _object_scheme('medal.tv', ['self.__next_f', 'cdn.medal.tv', 'publicSessions'], _rsc_object('userId', 'userName', 'submissions'), {
+        'uid': lambda x: x.get('userId'),
+        'username': lambda x: x.get('userName'),
+        'fullname': lambda x: x.get('displayName'),
+        'bio': lambda x: x.get('slogan'),
+        'image': lambda x: x.get('thumbnail'),
+        'created_at': lambda x: _ms_date(x['createdAt']),
+        'latest_activity_at': lambda x: _ms_date(x['state']['timestamp']),
+        'follower_count': lambda x: x.get('followers'),
+        'following_count': lambda x: x.get('following'),
+        'videos_count': lambda x: x.get('submissions'),
+    }),
+    'Stan Store': _object_scheme('stan.store', ['self.__next_f', 'assets.stanwith.me', 'socials_meta'], _rsc_object('username', 'full_name', 'data'), {
+        'username': lambda x: x.get('username'),
+        'fullname': lambda x: x.get('full_name'),
+        'image': lambda x: x.get('user_image'),
+        'bio': lambda x: x['data'].get('bio'),
+        'twitter_username': lambda x: x['data']['socials'].get('twitter'),
+        'instagram_username': lambda x: x['data']['socials'].get('instagram'),
+        'tiktok_username': lambda x: x['data']['socials'].get('tiktok'),
+        'social_links': lambda x: {k: v for k, v in x['data']['socials'].items() if v},
+    }),
+    'Nexus Mods': _object_scheme('nexusmods.com', ['self.__next_f', 'avatars.nexusmods.com', 'endorsementsGiven'], _rsc_object('memberId', 'joined', 'kudos'), {
+        'uid': lambda x: x.get('memberId'),
+        'username': lambda x: x.get('name'),
+        'bio': lambda x: x.get('about'),
+        'image': lambda x: x.get('avatar'),
+        'country_code': lambda x: x.get('country'),
+        'role': lambda x: ', '.join(x['roles']),
+        'created_at': lambda x: x.get('joined'),
+        'latest_activity_at': lambda x: x.get('lastActive'),
+        'posts_count': lambda x: x.get('posts'),
+        'views_count': lambda x: x.get('views'),
+    }),
+    'lit.link': _object_scheme('lit.link', ['self.__next_f', 'storage.lit.link', 'profileLinks'], _rsc_object('creatorId', 'urlPath', 'profileLinks'), {
+        'uid': lambda x: x.get('userId'),
+        'username': lambda x: x.get('urlPath'),
+        'fullname': lambda x: x.get('name'),
+        'bio': lambda x: '\n'.join(filter(None, (x.get('catchphrase'), x.get('profileText')))),
+        'image': lambda x: x.get('pictureUrl'),
+        'links': lambda x: _http_links(*(i.get('url') for i in x['snsIconLinks']), *(
+            part.get('url') for i in x['profileLinks'] for part in i.values() if isinstance(part, dict))),
+    }),
+    'Donatik': _object_scheme('donatik.ua', ['self.__next_f', 'donatik', 'sendPaymentButtonLabel'], _rsc_object('username', 'pageUrl', 'verificationLevel'), {
+        'uid': lambda x: x.get('id'),
+        'username': lambda x: x.get('username'),
+        'fullname': lambda x: x.get('firstName'),
+        'image': lambda x: x['avatar'].get('src'),
+        'links': lambda x: _http_links(*(x.get(i) for i in (
+            'instagram', 'youtube', 'twitch', 'kick', 'telegram', 'tiktok', 'twitter', 'facebook', 'discord'))),
+    }),
+    'Udio': _object_scheme('udio.com', ['self.__next_f', 'udio', 'tiktok_username'], _rsc_object('username', 'full_name', 'ig_username'), {
+        'uid': lambda x: x.get('id'),
+        'username': lambda x: x.get('username'),
+        'fullname': lambda x: x.get('full_name'),
+        'bio': lambda x: x.get('description'),
+        'website': lambda x: x.get('website'),
+        'image': lambda x: x.get('avatar_url'),
+        'twitter_username': lambda x: x.get('x_username'),
+        'instagram_username': lambda x: x.get('ig_username'),
+        'tiktok_username': lambda x: x.get('tiktok_username'),
+        'updated_at': lambda x: x.get('updated_at'),
+        'follower_count': lambda x: x.get('follower_count'),
+        'following_count': lambda x: x.get('following_count'),
+        'is_private': lambda x: x.get('private'),
+    }),
+    'Whatnot': _object_scheme('whatnot.com', ['self.__next_f', 'PublicUserNode', 'images.whatnot.com'], _rsc_object('username', 'followerCount', 'soldCount'), {
+        'uid': lambda x: b64decode(x['id']).decode().partition(':')[2],
+        'username': lambda x: x.get('username'),
+        'fullname': lambda x: x.get('displayName'),
+        'bio': lambda x: x.get('bio'),
+        'image': lambda x: x['profileImage'].get('url'),
+        'follower_count': lambda x: x.get('followerCount'),
+        'following_count': lambda x: x.get('followingCount'),
+    }),
+    'Frontend Mentor': _object_scheme('frontendmentor.io', ['self.__next_f', 'frontendmentor.io', 'mentorScore'], _rsc_object('username', 'mentorScore', 'links'), {
+        'uid': lambda x: x.get('id'),
+        'username': lambda x: x.get('username'),
+        'fullname': lambda x: x.get('displayName'),
+        'bio': lambda x: x.get('bio'),
+        'image': lambda x: x.get('avatar'),
+        'location': lambda x: x.get('location'),
+        'links': lambda x: _http_links(*x['links'].values()),
+        'github_username': lambda x: _url_tail(x['links']['gitHub']),
+        'posts_count': lambda x: x.get('solutionCount'),
+        'comments_count': lambda x: x.get('commentCount'),
+    }),
+    'Inkitt': _object_scheme('inkitt.com', ['self.__next_f', 'inkitt.com', 'large_profile_picture_url'], _rsc_object('username', 'followers_count', 'wall_post_settings'), {
+        'uid': lambda x: x.get('id'),
+        'username': lambda x: x.get('username'),
+        'fullname': lambda x: x.get('name'),
+        'bio': lambda x: x.get('description'),
+        'image': lambda x: x.get('large_profile_picture_url'),
+        'follower_count': lambda x: x.get('followers_count'),
+        'following_count': lambda x: x.get('followings_count'),
+    }),
+    'WEBTOON': _object_scheme('webtoons.com', ['self.__next_f', 'wcommunity', 'creatorId'], _rsc_object('creatorId', 'cuid', 'nickname'), {
+        'uid': lambda x: x.get('creatorId'),
+        'username': lambda x: x.get('profileUrl'),
+        'fullname': lambda x: x.get('nickname'),
+        'bio': lambda x: x.get('bio'),
+        'image': lambda x: x.get('profileImageUrl'),
+        'locale': lambda x: x.get('language'),
+        'follower_count': lambda x: x.get('followerCount'),
+    }),
+    'haunt.gg': _object_scheme('haunt.gg', ['self.__next_f', 'haunt.gg', 'aliasCount'], _rsc_object('id', 'uid', 'aliasCount'), {
+        'uid': lambda x: x.get('uid'),
+        'username': lambda x: x.get('name'),
+    }),
+    # -- plain HTML --
+    'Bio Link': {
+        'url_hints': ('bio.link',),
+        'flags': ['https://bio.link/', 'cdn.bio.link'],
+        'bs': True,
+        'fields': {
+            'username': lambda x: _url_tail(_meta(x, 'og:url')),
+            'fullname': lambda x: _meta(x, 'og:title'),
+            'bio': lambda x: _meta(x, 'og:description') or None,
+            'image': lambda x: _meta(x, 'og:image'),
+            'links': lambda x: _bs_links(x, 'a.social-icon-anchor, a.page-item-each'),
+        },
+    },
+    'Choko.Link': {
+        'url_hints': ('choko.link',),
+        'flags': ['content.choko.link', 'Choko.Link'],
+        'bs': True,
+        'fields': {
+            'username': lambda x: _url_tail(_meta(x, 'og:url', tag_attr='name')),
+            'fullname': lambda x: _bs_text(x, 'h1'),
+            'bio': lambda x: _meta(x, 'description', tag_attr='name') or None,
+            'links': lambda x: _bs_links(x, 'a.ch00kko0'),
+        },
+    },
+    'The StoryGraph': {
+        'url_hints': ('app.thestorygraph.com',),
+        'flags': ['| The StoryGraph</title>', '/profile/'],
+        'bs': True,
+        'fields': {
+            'username': lambda x: x.title.get_text().rpartition(' | ')[0].strip(),
+            'links': lambda x: _bs_links(x, 'a[title^="Visit "]'),
+        },
+    },
+    'Lospec': {
+        'url_hints': ('lospec.com',),
+        'flags': ['cdn.lospec.com', 'class="profile-header"'],
+        'bs': True,
+        'fields': {
+            'uid': lambda x: x.select_one('.follow-button')['data-user'],
+            'username': lambda x: _bs_text(x, '.name-line h2').lstrip('@'),
+            'fullname': lambda x: _bs_text(x, '.name-line h1'),
+            'bio': lambda x: _bs_text(x, '.last-seen + p:not(.links)'),
+            'image': lambda x: x.select_one('.profile-header img.avatar')['src'],
+            'links': lambda x: _bs_links(x, 'a.outbound-link'),
+            'follower_count': lambda x: _bs_text(x, '.follower-count'),
+        },
+    },
+    'Payhip': {
+        'url_hints': ('payhip.com',),
+        'flags': ['https://payhip.com/', 'ap-top-author-details'],
+        'bs': True,
+        'fields': {
+            'username': lambda x: _url_tail(_meta(x, 'og:url')),
+            'fullname': lambda x: _bs_text(x, '.ap-top-author-details h1'),
+            'links': lambda x: _bs_links(x, '.on-the-web-wrapper a'),
+        },
+    },
+    'Changelog': {
+        'url_hints': ('changelog.com',),
+        'flags': ['cdn.changelog.com', 'topic-header-avatar', '/request/new'],
+        'bs': True,
+        'fields': {
+            'fullname': lambda x: _bs_text(x, 'h2.topic-header-title'),
+            'bio': lambda x: _bs_text(x, '.topic-header-description'),
+            'image': lambda x: x.select_one('.topic-header-avatar img')['src'],
+            'location': lambda x: x.select_one('.topic-header-meta').find(string=True).strip(' \n·') or None,
+            'links': lambda x: _bs_links(x, '.topic-header-meta a[rel~=external]'),
+        },
+    },
+    'Replicate': {
+        'url_hints': ('replicate.com',),
+        'flags': ['https://replicate.com/', '<span class="sr-only">GitHub</span>'],
+        'bs': True,
+        'fields': {
+            'username': lambda x: x.title.get_text().partition('|')[0].strip(),
+            'links': lambda x: _bs_links(x, 'dl dd a'),
+        },
+    },
+    'DoraHacks': {
+        'url_hints': ('dorahacks.io',),
+        'flags': ['https://dorahacks.io/builder/', '| Builder | DoraHacks'],
+        'bs': True,
+        'fields': {
+            'username': lambda x: _url_tail(_meta(x, 'og:url')),
+            'fullname': lambda x: _meta(x, 'og:title').partition(' | ')[0],
+            'bio': lambda x: _meta(x, 'og:description') or None,
+        },
+    },
+    'Indie Hackers': {
+        'url_hints': ('indiehackers.com',),
+        'flags': ['Indie Hackers', 'socials-block__list-item'],
+        'bs': True,
+        'fields': {
+            'username': lambda x: _url_tail(_meta(x, 'og:url')),
+            'fullname': lambda x: _meta(x, 'og:title').partition(' (@')[0],
+            'bio': lambda x: _meta(x, 'og:description'),
+            'links': lambda x: _bs_links(x, 'a.socials-block__list-item'),
+        },
+    },
+    'hearthis.at': {
+        'url_hints': ('hearthis.at',),
+        'flags': ['img.hearthis.at', 'content="hearthis.at"'],
+        'bs': True,
+        'fields': {
+            'username': lambda x: _url_tail(_meta(x, 'og:url')),
+            'fullname': lambda x: _meta(x, 'og:title'),
+            'bio': lambda x: _meta(x, 'og:description') or None,
+            'image': lambda x: _meta(x, 'og:image'),
+            'links': lambda x: [u for u in _http_links(*(
+                parse_qs(urlparse(a['href']).query).get('url', [None])[0] for a in x.select('a[href*="/l.php?url="]')
+            )) if not u.startswith('https://hearthis.at')] or None,
         },
     },
 }
