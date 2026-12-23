@@ -3218,6 +3218,17 @@ def test_partyflock_user_fixture():
     assert info['partyflock_events_count'] == '7'
 
 
+def test_partyflock_user_without_events():
+    """The events row is only there for members who attended one."""
+    page = '''<img src="https://static.partyflock.nl/logo.png" />
+    <h1 itemprop="name" class="nowrap"><a rel="me" href="/user/43:Piet">Piet</a></h1>
+    <tr><td class="field">Lid sinds</td><td>3 maart 2010 08:15</td></tr>'''
+    info = extract(page)
+    assert info['uid'] == '43'
+    assert info['created_at'] == '2010-03-03 08:15'
+    assert 'partyflock_events_count' not in info
+
+
 def test_newsifier_user_fixture():
     """The id comes from the member's own comment; a member without comments
     still gives the name from the ProfilePage block."""
@@ -3344,3 +3355,287 @@ def test_phpbb_profile_skips_commented_rows():
     <dl class="left-box details profile-details"> <!--<dt>Rang:</dt> <dd>Lid</dd>-->
     <dt>Gebruikersnaam:</dt> <dd class="flex"> <span>Jan</span> </dd> </dl>'''
     assert extract(page).get('username') == 'Jan'
+def test_parse_sends_the_user_agent_a_scheme_asks_for(monkeypatch):
+    """chess.com's API and Snapchat 403 a browser User-Agent from a
+    non-browser client; parse() sends theirs by default, a caller's wins."""
+    from socid_extractor import main
+    from socid_extractor.schemes import BOT_USER_AGENT
+
+    sent = []
+
+    class Response:
+        text, status_code = '', 200
+
+    monkeypatch.setattr('requests.get', lambda url, headers, **kw: sent.append(headers) or Response())
+
+    for url in ('https://api.chess.com/pub/player/john', 'https://www.snapchat.com/@teamsnapchat',
+                'https://snapchat.com/add/x'):
+        main.parse(url)
+        assert sent[-1]['User-Agent'] == BOT_USER_AGENT, url
+        assert sent[-1]['accept'] == main.HEADERS['accept']
+
+    for url in ('https://www.chess.com/member/john', 'https://notsnapchat.com/@x', 'https://example.com/'):
+        main.parse(url)
+        assert sent[-1]['User-Agent'] == main.HEADERS['User-Agent'], url
+
+    main.parse('https://api.chess.com/pub/player/john', headers={'User-Agent': 'mine'})
+    assert sent[-1]['User-Agent'] == 'mine'
+
+
+def test_chess_com_and_snapchat_mutations_carry_the_user_agent():
+    """maigret fetches the mutated URLs itself, with the mutation's headers."""
+    from socid_extractor.schemes import BOT_USER_AGENT
+
+    for url, target in (('https://www.chess.com/member/john', 'https://api.chess.com/pub/player/john'),
+                        ('https://www.snapchat.com/add/teamsnapchat', 'https://www.snapchat.com/@teamsnapchat')):
+        mutations = [h for u, h in mutate_url(url) if u == target]
+        assert mutations and all(h.get('User-Agent') == BOT_USER_AGENT for h in mutations), url
+
+
+def test_xenforo_username_without_title_or_badge():
+    """The member title in the next blurb and a badge inside the username
+    element stay out of the name; styling wrappers are skipped."""
+    head = '<meta property="og:url" content="https://f.example/members/jan.42/" /><div data-user-id="42"></div>'
+    link = ('<h1 class="memberHeader-name"><a href="/members/jan.42/" class="username" dir="auto">Jan</a></h1>'
+            '<div class="memberHeader-blurb"><span class="userTitle">New member</span></div>')
+    badge = ('<h1 class="memberHeader-name"><span class="username " data-user-id="42">jan'
+             '<span class="hh-emailVerified" title="verified">&#10003;</span></span></h1>')
+    styled = ('<h1 class="memberHeader-name"><span class="username" data-user-id="42">'
+              '<span class="username--style3">Jan &amp; co</span></span></h1>')
+    assert extract(head + link)['username'] == 'Jan'
+    assert extract(head + badge)['username'] == 'jan'
+    assert extract(head + styled)['username'] == 'Jan & co'
+
+
+def _instagram_page(*records, description='1,234 Followers, 56 Following, 7,890 Posts - See Instagram photos and videos'):
+    payload = {"require": [["ScheduledServerJS", "handle", None, [{"__bbox": {"require": [
+        ["RelayPrefetchedStreamCache", "next", [], ["adp_PolarisProfileQuery", {"__bbox": {"complete": True, "result": {
+            "data": {"xig_user_by_username": record}}}}]] for record in records]}}]]]}
+    return ('<meta property="og:type" content="profile" />'
+            '<meta property="al:ios:url" content="instagram://user?username=jan" />'
+            f'<meta property="og:description" content="{description}" />'
+            f'<script type="application/json" nonce="x" data-sjs>{json.dumps(payload)}</script>')
+
+
+def test_instagram_profile_page_fixture():
+    """The logged-out profile page preloads the user as xig_user_by_username;
+    a timeline record under the same key (no username) comes first on some
+    pages. The user id is pk, not id."""
+    user = {"pk": "4242", "id": "17841400000000001", "username": "jan", "full_name": "Jan Jansen",
+            "biography": "Fotograaf", "profile_pic_url": "https://scontent.cdninstagram.com/jan.jpg",
+            "is_private": False, "is_verified": True, "follower_count": 1234, "following_count": 56,
+            "bio_links": [{"url": "https://jan.example/", "title": "site"}, {"url": "", "title": "empty"}]}
+    info = extract(_instagram_page({"pk": "4242", "id": "17841400000000001", "polaris_ordered_timeline_connection": {}}, user))
+    assert info['_extractor'] == 'Instagram'
+    assert info['username'] == 'jan'
+    assert info['fullname'] == 'Jan Jansen'
+    assert info['id'] == '4242'
+    assert info['bio'] == 'Fotograaf'
+    assert info['image'] == 'https://scontent.cdninstagram.com/jan.jpg'
+    assert info['links'] == "['https://jan.example/']"
+    assert info['is_private'] == 'False'
+    assert info['is_verified'] == 'True'
+    assert info['follower_count'] == '1234'
+    assert info['following_count'] == '56'
+    assert info['post_count'] == '7890'
+
+    # a description in another language: no post count, the rest stays
+    info = extract(_instagram_page(user, description='1.234 volgers, 56 volgend, 7.890 berichten'))
+    assert info['username'] == 'jan'
+    assert 'post_count' not in info
+
+
+def test_instagram_profile_page_without_user():
+    """Instagram's error shell (missing user, login wall) has no user record."""
+    assert extract(_instagram_page({"pk": "1", "polaris_ordered_timeline_connection": {}})) == {}
+
+
+def test_discogs_user_page_fixture():
+    """Discogs user page: counters are read off the link they sit in, the
+    profile_bio items by shape ("Joined on ..." vs. location), staff off the label."""
+    page = '''<link href="https://st.discogs.com/x/dst/css/main.css">
+    <style type="text/css">
+            #user_header {
+                background-image: url('https://i.discogs.com/banner.jpeg');
+            }
+    </style>
+    <section aria-label="User">
+        <div id="user_header" class="image_uploaded image_enabled " data-banner-id="464777" data-username="teo">
+            <a href="/user/teo" class="user_avatar expand-image" data-large-avatar="https://i.discogs.com/avatar.jpeg">
+                <img src="https://i.discogs.com/avatar-small.jpeg" alt="teo" /></a>
+            <div class="profile_username ">
+                <span class="profile_icons"><h1><a href="/user/teo">teo</a></h1>
+                <span class="text_label text_label_staff">Staff</span></span>
+                <span class="real_name" title="Kevin Lewandowski">Kevin Lewandowski</span>
+            </div>
+            <ul role="list" class="profile_sections list_no_style user_profile">
+                <li><a href="/contributions?user=teo">Contributed <small class="facet_count facet_list_count"> 433 </small></a></li>
+                <li><a href="/user/teo/collection?header=1">In Collection <small class="facet_count facet_list_count"> 1,604 </small></a></li>
+                <li><a href="/wantlist?user=teo">In Wantlist <small class="facet_count facet_list_count"> 463 </small></a></li>
+            </ul>
+        </div>
+    </section>
+    <ul class="list_no_style profile_bio">
+        <li>Portland, Oregon, USA</li>
+        <li>Joined on October 12, 2000</li>
+    </ul>
+    <div class="user_content push_down">Discogs founder.<br><br>Help Center.</div>'''
+    info = extract(page)
+    assert info['_extractor'] == 'Discogs user page'
+    assert info['username'] == 'teo'
+    assert info['fullname'] == 'Kevin Lewandowski'
+    assert info['is_employee'] == 'True'
+    assert info['image'] == 'https://i.discogs.com/avatar.jpeg'
+    assert info['image_bg'] == 'https://i.discogs.com/banner.jpeg'
+    assert info['location'] == 'Portland, Oregon, USA'
+    assert info['created_at'] == '2000-10-12 00:00:00 UTC'
+    assert info['bio'] == 'Discogs founder.\nHelp Center.'
+    assert info['discogs_contributions_count'] == '433'
+    assert info['discogs_collection_count'] == '1604'
+    assert info['discogs_wantlist_count'] == '463'
+    assert 'discogs_lists_count' not in info
+
+
+def test_pexels_user_fixture():
+    """Pexels: the profile is props.pageProps.user.attributes of __NEXT_DATA__."""
+    attributes = {
+        'id': 1236348, 'first_name': 'Jessica', 'last_name': 'Wen', 'username': 'Jess',
+        'instagram': 'jesswen', 'twitter': None, 'youtube': 'https://youtube.com/@jess', 'tiktok': None,
+        'website': 'https://jess.example', 'bio': 'Photos.', 'location': 'Toronto',
+        'approved_uploads_last_30_days': 0, 'image_views_all_time': 34670, 'followers_count': 3,
+        'followings_count': 1, 'staff': False, 'photos_count': 4, 'media_count': 5,
+        'avatar': {'small': 'https://images.pexels.com/s.jpeg', 'medium': 'https://images.pexels.com/m.jpeg'},
+    }
+    next_data = json.dumps({'props': {'pageProps': {'user': {'id': '1236348', 'attributes': attributes}}}})
+    page = ('<link rel="canonical" href="https://www.pexels.com/@jess/">'
+            '<script id="__NEXT_DATA__" type="application/json">' + next_data + '</script>')
+    info = extract(page)
+    assert info['_extractor'] == 'Pexels user'
+    assert info['uid'] == '1236348'
+    assert info['username'] == 'Jess'
+    assert info['fullname'] == 'Jessica Wen'
+    assert info['instagram_username'] == 'jesswen'
+    assert info['links'] == "['https://youtube.com/@jess']"
+    assert info['image'] == 'https://images.pexels.com/m.jpeg'
+    assert info['views_count'] == '34670'
+    assert info['posts_count'] == '5'
+    assert 'twitter_username' not in info
+
+
+def test_kickstarter_profile_fixture():
+    """Kickstarter: name from the kickstarter:name meta tag, slug from og:url."""
+    page = '''<meta property="og:url" content="https://www.kickstarter.com/profile/zhovner"/>
+    <meta property="kickstarter:name" content="Pavel Zhovner"/>
+    <div class="NS_users__profile ratio-16-9"><div class="center" id="profile_avatar">
+      <img class="avatar-image" alt="" src="https://i.kickstarter.com/assets/avatar.jpg?width=160" /></div>
+    <div class="profile_bio center mb6"><h2>Pavel Zhovner</h2>
+      <p><span class="backed"> Backed 2 projects </span></p>
+      <div data-badges="[{&quot;name&quot;:&quot;Superbacker&quot;}]" id="react-profile-badges"></div></div></div>'''
+    info = extract(page)
+    assert info['_extractor'] == 'Kickstarter profile'
+    assert info['username'] == 'zhovner'
+    assert info['fullname'] == 'Pavel Zhovner'
+    assert info['image'] == 'https://i.kickstarter.com/assets/avatar.jpg?width=160'
+    assert info['kickstarter_backed_count'] == '2'
+    assert info['badges_list'] == "['Superbacker']"
+
+
+def test_kickstarter_creator_profile_fixture():
+    """A creator's profile: the badges are bare slugs, and the avatar block has
+    class="center creator"."""
+    page = '''<meta property="og:url" content="https://www.kickstarter.com/profile/janmaker"/>
+    <meta property="kickstarter:name" content="Jan Maker"/>
+    <div class="NS_users__profile ratio-16-9"><div class="grid-col-12">
+    <div class="center creator" id="profile_avatar">
+    <img class="avatar-image do-not-visually-track" alt="" style="height: auto;" src="https://i.kickstarter.com/assets/jan.jpeg?width=220&amp;height=220" width="220" height="220" />
+    </div>
+    <div class="profile_bio center mb6"><h2>Jan Maker</h2>
+      <p><span class="backed">
+    Backed 91 projects
+    </span></p>
+      <div data-badges="[&quot;repeat-creator&quot;]" id="react-profile-badges"></div></div></div></div>'''
+    info = extract(page)
+    assert info['_extractor'] == 'Kickstarter profile'
+    assert info['username'] == 'janmaker'
+    assert info['image'] == 'https://i.kickstarter.com/assets/jan.jpeg?width=220&height=220'
+    assert info['kickstarter_backed_count'] == '91'
+    assert info['badges_list'] == "['repeat-creator']"
+
+
+def test_genius_user_fixture():
+    """Genius: the user record is preloaded into a data-preload_data attribute;
+    the site's default avatar and banner are not reported as the user's."""
+    user = {
+        'id': 6206, 'login': 'lenny', 'name': 'lenny', 'about_me_summary': '', 'iq': 34,
+        'avatar': {'medium': {'url': 'https://assets.genius.com/images/default_cover_image.png'}},
+        'header_image_url': 'https://assets.genius.com/images/default_banner.png',
+        'human_readable_role_for_display': 'Editor', 'is_verified': False,
+        'followers_count': 2, 'followed_users_count': 3,
+        'stats': {'annotations_count': 1, 'comments_count': 4, 'forum_posts_count': 5, 'answers_count': 0},
+    }
+    preload = json.dumps({'user': user}).replace('"', '&quot;')
+    page = ('<link href="https://images.genius.com/x.png">'
+            '<preload-content data-preload_data="' + preload + '"></preload-content>'
+            '<div class="profile_identity u-bottom_margin"><h1>@lenny</h1></div>')
+    info = extract(page)
+    assert info['_extractor'] == 'Genius user'
+    assert info['uid'] == '6206'
+    assert info['username'] == 'lenny'
+    assert info['role'] == 'Editor'
+    assert info['reputation'] == '34'
+    assert info['genius_annotations_count'] == '1'
+    assert 'fullname' not in info
+    assert 'image' not in info
+    assert 'image_bg' not in info
+
+
+def test_speedrun_user_fixture():
+    """Speedrun.com: props.pageProps.summary of __NEXT_DATA__; timestamps are
+    {seconds, nanos}, and of the social connections only URLs are kept."""
+    summary = {
+        'user': {'id': 'pj0rkpwj', 'name': '3Tau', 'areaId': 'us/sc', 'pronouns': ['he/him'],
+                 'signedUpAt': {'seconds': 1554519837, 'nanos': 0},
+                 'lastOnlineAt': {'seconds': 1729923987, 'nanos': 0},
+                 'staticAssets': [{'assetType': 'icon', 'path': '/static/user/pj0rkpwj/icon.png'},
+                                  {'assetType': 'image', 'path': '/static/user/pj0rkpwj/image.png?v=1'}]},
+        'userProfile': {'bio': 'hi'},
+        'userStats': {'followers': 1, 'runs': 10, 'commentsPosted': 5, 'threadsCreated': 1},
+        'userSocialConnectionList': [{'networkId': 5, 'value': '3Tau#1462'},
+                                     {'networkId': 31, 'value': 'https://kennethsweezy.com'}],
+    }
+    page = ('<script id="__NEXT_DATA__" type="application/json">'
+            + json.dumps({'props': {'pageProps': {'summary': summary}}}) + '</script>')
+    info = extract(page)
+    assert info['_extractor'] == 'Speedrun.com user'
+    assert info['uid'] == 'pj0rkpwj'
+    assert info['username'] == '3Tau'
+    assert info['image'] == 'https://www.speedrun.com/static/user/pj0rkpwj/image.png?v=1'
+    assert info['created_at'] == '2019-04-06 03:03:57 UTC'
+    assert info['latest_activity_at'] == '2024-10-26 06:26:27 UTC'
+    assert info['speedrun_runs_count'] == '10'
+    assert info['topics_count'] == '1'
+    assert info['links'] == "['https://kennethsweezy.com']"
+
+
+def test_bandcamp_fan_fixture():
+    """Bandcamp: a fan page carries the profile in the HTML-escaped data-blob of
+    #pagedata; the avatar URL is built from photo.image_id."""
+    blob = json.dumps({
+        'fan_data': {'fan_id': 161, 'username': 'alex', 'name': 'Alex', 'bio': 'Yacht Racht',
+                     'location': 'Sydney, Australia', 'website_url': '', 'photo': {'image_id': 15737555},
+                     'followers_count': 75, 'following_fans_count': 18, 'following_bands_count': 324,
+                     'fav_genre': 'Alternative'},
+        'collection_count': 409,
+    }).replace('"', '&quot;')
+    page = ('<link href="https://s4.bcbits.com/client-bundle/x.css">'
+            '<div id="pagedata" data-blob="' + blob + '"></div>')
+    info = extract(page)
+    assert info['_extractor'] == 'Bandcamp fan'
+    assert info['uid'] == '161'
+    assert info['username'] == 'alex'
+    assert info['location'] == 'Sydney, Australia'
+    assert info['image'] == 'https://f4.bcbits.com/img/0015737555_10.jpg'
+    assert info['following_count'] == '18'
+    assert info['bandcamp_following_artists_count'] == '324'
+    assert info['bandcamp_collection_count'] == '409'
+    assert 'website' not in info

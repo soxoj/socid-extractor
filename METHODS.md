@@ -36,9 +36,9 @@
 31 | VK closed user profile |  |  |
 32 | VK blocked user profile |  |  |
 33 | Gravatar | [gravatar](https://github.com/soxoj/socid-extractor/search?q=test_gravatar) | broken |
-34 | Instagram | [instagram](https://github.com/soxoj/socid-extractor/search?q=test_instagram) | requests from GitHub Actions CI servers are blocked, broken. needs deeper rework |
+34 | Instagram | [instagram](https://github.com/soxoj/socid-extractor/search?q=test_instagram) | anti-bot / captcha / rate limiting from the site, requests from GitHub Actions CI servers are blocked |
 35 | Instagram API | [instagram_api](https://github.com/soxoj/socid-extractor/search?q=test_instagram_api) | requests from GitHub Actions CI servers are blocked |
-36 | Instagram page JSON | [instagram](https://github.com/soxoj/socid-extractor/search?q=test_instagram) | requests from GitHub Actions CI servers are blocked, broken. needs deeper rework |
+36 | Instagram page JSON |  |  |
 37 | Instagram GraphQL | [instagram_graphql_bio_links_and_tagged_usernames](https://github.com/soxoj/socid-extractor/search?q=test_instagram_graphql_bio_links_and_tagged_usernames), [instagram_graphql_e2e](https://github.com/soxoj/socid-extractor/search?q=test_instagram_graphql_e2e) | anti-bot / captcha / rate limiting from the site, requests from GitHub Actions CI servers are blocked |
 38 | Spotify API |  |  |
 39 | EyeEm | [eyeem](https://github.com/soxoj/socid-extractor/search?q=test_eyeem) | EyeEm returns 403 for automated clients (2026) |
@@ -282,13 +282,34 @@
 277 | Flarum user | [flarum_user](https://github.com/soxoj/socid-extractor/search?q=test_flarum_user) |  |
 278 | Discuz! space | [discuz_space](https://github.com/soxoj/socid-extractor/search?q=test_discuz_space) | requests from GitHub Actions CI servers are blocked |
 279 | phpBB (subsilver2) | [phpbb_subsilver2](https://github.com/soxoj/socid-extractor/search?q=test_phpbb_subsilver2) |  |
-280 | Partyflock user | [partyflock_user](https://github.com/soxoj/socid-extractor/search?q=test_partyflock_user) |  |
+280 | Partyflock user | [partyflock_user](https://github.com/soxoj/socid-extractor/search?q=test_partyflock_user) | anti-bot / captcha / rate limiting from the site |
 281 | YouNow broadcast info API | [younow_broadcast_info_api](https://github.com/soxoj/socid-extractor/search?q=test_younow_broadcast_info_api) |  |
 282 | Newsifier user | [newsifier_user](https://github.com/soxoj/socid-extractor/search?q=test_newsifier_user) |  |
 283 | Pepper user | [pepper_user](https://github.com/soxoj/socid-extractor/search?q=test_pepper_user) |  |
-284 | Pixelfed profile | [pixelfed_profile](https://github.com/soxoj/socid-extractor/search?q=test_pixelfed_profile) |  |
-285 | Escapetalk profile | [escapetalk_profile](https://github.com/soxoj/socid-extractor/search?q=test_escapetalk_profile) | anti-bot / captcha / rate limiting from the site |
-286 | FR-Fans profile | [frfans_profile](https://github.com/soxoj/socid-extractor/search?q=test_frfans_profile) |  |
-287 | Bierista profile | [bierista_profile](https://github.com/soxoj/socid-extractor/search?q=test_bierista_profile) |  |
+284 | Discogs user page | [discogs_user_page](https://github.com/soxoj/socid-extractor/search?q=test_discogs_user_page) | anti-bot / captcha / rate limiting from the site |
+285 | Bandcamp fan | [bandcamp_fan](https://github.com/soxoj/socid-extractor/search?q=test_bandcamp_fan) | requests from GitHub Actions CI servers are blocked |
+286 | OpenStreetMap user | [openstreetmap_user](https://github.com/soxoj/socid-extractor/search?q=test_openstreetmap_user) |  |
+287 | Pexels user | [pexels_user](https://github.com/soxoj/socid-extractor/search?q=test_pexels_user) | anti-bot / captcha / rate limiting from the site |
+288 | Kickstarter profile | [kickstarter_profile](https://github.com/soxoj/socid-extractor/search?q=test_kickstarter_profile) | anti-bot / captcha / rate limiting from the site |
+289 | DigitalOcean Community profile | [digitalocean_community_profile](https://github.com/soxoj/socid-extractor/search?q=test_digitalocean_community_profile) |  |
+290 | Figma Community profile | [figma_community_organization](https://github.com/soxoj/socid-extractor/search?q=test_figma_community_organization), [figma_community_profile](https://github.com/soxoj/socid-extractor/search?q=test_figma_community_profile) |  |
+291 | DEV Community profile | [dev_community_profile](https://github.com/soxoj/socid-extractor/search?q=test_dev_community_profile) |  |
+292 | Strava athlete | [strava_athlete](https://github.com/soxoj/socid-extractor/search?q=test_strava_athlete) |  |
+293 | note profile | [note_profile](https://github.com/soxoj/socid-extractor/search?q=test_note_profile) |  |
+294 | Ultimate Guitar profile | [ultimate_guitar_profile](https://github.com/soxoj/socid-extractor/search?q=test_ultimate_guitar_profile) |  |
+295 | Laracasts profile | [laracasts_profile](https://github.com/soxoj/socid-extractor/search?q=test_laracasts_profile) |  |
+296 | Genius user | [genius_user](https://github.com/soxoj/socid-extractor/search?q=test_genius_user) | anti-bot / captcha / rate limiting from the site |
+297 | Speaker Deck profile | [speaker_deck_profile](https://github.com/soxoj/socid-extractor/search?q=test_speaker_deck_profile), [speaker_deck_profile_pro](https://github.com/soxoj/socid-extractor/search?q=test_speaker_deck_profile_pro) |  |
+298 | HackerOne profile | [hackerone_profile](https://github.com/soxoj/socid-extractor/search?q=test_hackerone_profile) |  |
+299 | crates.io user API | [crates_io_user_api](https://github.com/soxoj/socid-extractor/search?q=test_crates_io_user_api), [crates_io_user_mutation](https://github.com/soxoj/socid-extractor/search?q=test_crates_io_user_mutation) |  |
+300 | MusicBrainz editor | [musicbrainz_editor](https://github.com/soxoj/socid-extractor/search?q=test_musicbrainz_editor) |  |
+301 | Speedrun.com user | [speedrun_user](https://github.com/soxoj/socid-extractor/search?q=test_speedrun_user) | anti-bot / captcha / rate limiting from the site |
+302 | RubyGems profile | [rubygems_profile](https://github.com/soxoj/socid-extractor/search?q=test_rubygems_profile) |  |
+303 | LinkedIn public profile | [linkedin_public_profile](https://github.com/soxoj/socid-extractor/search?q=test_linkedin_public_profile) | anti-bot / captcha / rate limiting from the site |
+304 | Issuu publisher | [issuu_publisher](https://github.com/soxoj/socid-extractor/search?q=test_issuu_publisher), [issuu_publisher_rsc](https://github.com/soxoj/socid-extractor/search?q=test_issuu_publisher_rsc) |  |
+305 | Pixelfed profile | [pixelfed_profile](https://github.com/soxoj/socid-extractor/search?q=test_pixelfed_profile) |  |
+306 | Escapetalk profile | [escapetalk_profile](https://github.com/soxoj/socid-extractor/search?q=test_escapetalk_profile) | requests from GitHub Actions CI servers are blocked, anti-bot / captcha / rate limiting from the site |
+307 | FR-Fans profile | [frfans_profile](https://github.com/soxoj/socid-extractor/search?q=test_frfans_profile) |  |
+308 | Bierista profile | [bierista_profile](https://github.com/soxoj/socid-extractor/search?q=test_bierista_profile) |  |
 
-The table has been updated at 2026-12-23 05:06:24.921284 UTC
+The table has been updated at 2026-12-23 15:01:59.542732 UTC

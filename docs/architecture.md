@@ -25,6 +25,7 @@ Each scheme entry is a Python dict. Typical keys:
 | `fields` | Dict mapping output field names to callables. For JSON path: `lambda obj: ...`. For BeautifulSoup: `lambda soup: ...`. |
 | `bs` | If present with `fields`, BeautifulSoup is used (`parser_type` defaults to `html.parser`). |
 | `url_mutations` | Not used inside `extract`; only consumed by `mutate_url`. |
+| `request_hosts` / `request_headers` | Not used inside `extract`; `parse(url)` sends `request_headers` when the URL's host is one of `request_hosts` (or a subdomain), between its defaults and the caller's `headers`. For sites that 403 the default User-Agent (Chess.com API, Snapchat). Put the same headers on the scheme's `url_mutations` too. |
 | `url_hints` | Optional tuple of substrings for CLI-only URL pre-check (`check_url_relevance` in [`url_relevance.py`](../socid_extractor/url_relevance.py)); ignored by `extract`. Use when the site’s domain is not obvious from the scheme name. |
 | `message` | Optional log line when the scheme is detected. |
 
