@@ -5,7 +5,6 @@ import pytest
 
 from socid_extractor.activation import get_twitter_headers
 from socid_extractor.main import parse, extract, mutate_url, HEADERS
-from socid_extractor.schemes import BOT_USER_AGENT
 
 
 def test_lemmy_api():
@@ -1472,8 +1471,9 @@ def test_duolingo_api():
 
 def test_chess_com_api_e2e():
     """Chess.com API"""
-    # Cloudflare challenges a browser User-Agent sent by a non-browser client
-    info = extract(parse('https://api.chess.com/pub/player/john', headers={'User-Agent': BOT_USER_AGENT})[0])
+    # Cloudflare challenges a browser User-Agent sent by a non-browser client;
+    # the scheme's request_headers make parse() send BOT_USER_AGENT instead
+    info = extract(parse('https://api.chess.com/pub/player/john')[0])
 
     assert info.get('chess_user_id') == '95037716'
     assert info.get('username') == 'john'
@@ -1693,8 +1693,9 @@ def test_instagram_graphql_bio_links_and_tagged_usernames():
 
 def test_snapchat():
     """Snapchat"""
-    # a browser User-Agent from a non-browser client gets a bare 403
-    info = extract(parse('https://www.snapchat.com/@teamsnapchat', headers={'User-Agent': BOT_USER_AGENT})[0])
+    # a browser User-Agent from a non-browser client gets a bare 403; the
+    # scheme's request_headers make parse() send BOT_USER_AGENT instead
+    info = extract(parse('https://www.snapchat.com/@teamsnapchat')[0])
 
     # Only the ld+json fields are asserted. Snapchat withholds the meta tags from
     # some clients -- CI gets a page with no description and no og:image, while
@@ -1914,9 +1915,9 @@ def test_discourse_api():
 def test_discourse_html_profile():
     """Discourse HTML profile"""
     # the HTML shell, which is all that is left when an instance closes its API
-    info = extract(parse('https://discuss.python.org/u/hugovk')[0])
+    info = extract(parse('https://forum.djangoproject.com/u/carltongibson')[0])
 
-    assert info.get('username') == 'hugovk'
+    assert info.get('username') == 'carltongibson'
     assert info.get('bio')
     assert 'user_avatar' in info.get('image', '')
 
