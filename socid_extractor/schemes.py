@@ -1426,13 +1426,18 @@ def _kickstarter_profile(page):
         return {}
     badges = _search_group(r'data-badges="([^"]*)"', page)
     try:
-        badges = [b.get('name') or b.get('title') for b in json.loads(html.unescape(badges))] if badges else None
+        badges = json.loads(html.unescape(badges)) if badges else None
     except ValueError:
         badges = None
+    # a badge is an object on some profiles and a bare slug on others
+    # (["repeat-creator"])
+    badges = [b if isinstance(b, str) else b.get('name') or b.get('title') if isinstance(b, dict) else None
+              for b in badges] if isinstance(badges, list) else None
     return {
         'username': slug,
         'fullname': html.unescape(name) if name else None,
-        'image': _search_group(r'<div class="center" id="profile_avatar">\s*<img [^>]*src="([^"]+)"', page),
+        # class="center" on most profiles, "center creator" on a creator's
+        'image': _search_group(r'<div [^>]*id="profile_avatar"[^>]*>\s*<img [^>]*src="([^"]+)"', page),
         'kickstarter_backed_count': _digits(_search_group(r'<span class="backed">([^<]+)</span>', page)),
         'badges_list': [b for b in badges if b] or None if badges else None,
     }

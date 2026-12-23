@@ -3289,6 +3289,28 @@ def test_kickstarter_profile_fixture():
     assert info['badges_list'] == "['Superbacker']"
 
 
+def test_kickstarter_creator_profile_fixture():
+    """A creator's profile: the badges are bare slugs, and the avatar block has
+    class="center creator"."""
+    page = '''<meta property="og:url" content="https://www.kickstarter.com/profile/janmaker"/>
+    <meta property="kickstarter:name" content="Jan Maker"/>
+    <div class="NS_users__profile ratio-16-9"><div class="grid-col-12">
+    <div class="center creator" id="profile_avatar">
+    <img class="avatar-image do-not-visually-track" alt="" style="height: auto;" src="https://i.kickstarter.com/assets/jan.jpeg?width=220&amp;height=220" width="220" height="220" />
+    </div>
+    <div class="profile_bio center mb6"><h2>Jan Maker</h2>
+      <p><span class="backed">
+    Backed 91 projects
+    </span></p>
+      <div data-badges="[&quot;repeat-creator&quot;]" id="react-profile-badges"></div></div></div></div>'''
+    info = extract(page)
+    assert info['_extractor'] == 'Kickstarter profile'
+    assert info['username'] == 'janmaker'
+    assert info['image'] == 'https://i.kickstarter.com/assets/jan.jpeg?width=220&height=220'
+    assert info['kickstarter_backed_count'] == '91'
+    assert info['badges_list'] == "['repeat-creator']"
+
+
 def test_genius_user_fixture():
     """Genius: the user record is preloaded into a data-preload_data attribute;
     the site's default avatar and banner are not reported as the user's."""
