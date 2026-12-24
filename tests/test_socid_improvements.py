@@ -2232,6 +2232,19 @@ def test_paragraph_api_json():
     assert info.get('wallet_address') == '0x23dBf06665155FA55E7944803D43580a73ffa9b0'
 
 
+def test_paragraph_api_json_without_reputation():
+    """Since December 2026 the API sends neither "reputation" nor "needToSetup"."""
+    info = extract(json.dumps({
+        "id": "abc123", "userId": "user456", "name": "Jo", "url": "@Jo", "lowercase_url": "@jo",
+        "user": {"id": "user456", "displayName": {"name": "Jo", "isTruncated": False, "fullName": "Jo"},
+                 "social": {"twitter": "jo_example"}},
+        "searchIndexing": {"indexable": False, "reason": "untrusted"},
+    }))
+    assert info.get('uid') == 'abc123'
+    assert info.get('username') == 'jo'
+    assert info.get('twitter_username') == 'jo_example'
+
+
 def test_fragment_html():
     """Fragment: extract Telegram username, TON wallet, sale price, and purchase date."""
     html = (
