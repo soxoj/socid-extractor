@@ -131,6 +131,7 @@ substack_follower_range  # Substack's own coarse band, which it reports
 bestseller_tier       # Substack, the paid-subscriber floor behind the badge
 bunq_invite_username  # bunq's own invite handle, either generated
                       # (FirstnameColourAnimal12) or initials + surname
+werkspot_kvk_number   # Werkspot, the tradesperson's Dutch chamber of commerce number
 tweakers_karma_status # Tweakers, the rank its karma earns ("Karmastatus")
 tweakers_subscription # Tweakers, the paid plan shown on the profile ("Abonnement")
 bandcamp_collection_count  # Bandcamp, releases in the fan's collection
