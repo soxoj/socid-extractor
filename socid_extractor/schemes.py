@@ -7802,8 +7802,8 @@ schemes = {
         'image': lambda x: x.get('profile828x0'),
     }),
     'Savee': _object_scheme('savee.com', ['__NEXT_DATA__', 'savee-cdn.com', '"followersCount"'],
-                            lambda p: next(v for k, v in _next_object('initialApolloState')(p).items()
-                                           if k.startswith('User:') and v.get('createdAt')), {
+                            lambda p: next((v for k, v in _next_object('initialApolloState')(p).items()
+                                            if k.startswith('User:') and v.get('createdAt')), {}), {
         'uid': lambda x: x.get('_id'),
         'username': lambda x: x.get('username'),
         'fullname': lambda x: x.get('name'),
@@ -7836,8 +7836,8 @@ schemes = {
         'posts_count': lambda x: x['MWCount']['designCount'],
     }),
     'Werkspot': _object_scheme('werkspot.nl', ['__NEXT_DATA__', '"ServicePro"', '"companyNumber"'],
-                               lambda p: next(v for k, v in _next_object('apolloState')(p).items()
-                                              if k.startswith('ServicePro:')), {
+                               lambda p: next((v for k, v in _next_object('apolloState')(p).items()
+                                               if k.startswith('ServicePro:')), {}), {
         'uid': lambda x: x.get('id'),
         'username': lambda x: x.get('slug'),
         'company': lambda x: x['companyProfile'].get('companyName'),
@@ -8159,7 +8159,8 @@ schemes = {
     },
     'hearthis.at': {
         'url_hints': ('hearthis.at',),
-        'flags': ['img.hearthis.at', 'content="hearthis.at"'],
+        # the 404 page repeats the requested name in og:url; only a profile is a MusicGroup
+        'flags': ['img.hearthis.at', 'content="hearthis.at"', 'itemtype="https://schema.org/MusicGroup"'],
         'bs': True,
         'fields': {
             'username': lambda x: _url_tail(_meta(x, 'og:url')),

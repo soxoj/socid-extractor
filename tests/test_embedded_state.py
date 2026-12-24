@@ -119,3 +119,20 @@ def test_campsite_social_accounts():
     info = extract(f'cdn.campsite.bio <script id="__NUXT_DATA__">{json.dumps(table)}</script>')
     assert info['email'] == 'jo@example.org'
     assert info['links'] == "['https://instagram.com/jo']"
+
+
+@pytest.mark.parametrize('state, flags', [
+    ('initialApolloState', 'savee-cdn.com "followersCount"'),
+    ('apolloState', '"ServicePro" "companyNumber"'),
+])
+def test_apollo_state_without_the_member_is_no_match(state, flags):
+    assert extract(f'<script id="__NEXT_DATA__">{{"props":{{"{state}":{{}}}}}}</script> {flags}') == {}
+    assert extract(f'<script id="__NEXT_DATA__">{{"props":{{"pageProps":{{"{state}":{{}}}}}}}}</script> {flags}') == {}
+
+
+def test_hearthis_at_needs_a_profile_page():
+    page = ('<meta property="og:site_name" content="hearthis.at"/><meta property="og:url" content="https://hearthis.at/jo/" />'
+            '<meta property="og:title" content="%s" /><img src="https://img.hearthis.at/a.jpg">')
+    assert extract(page % ' hearthis.at') == {}
+    info = extract(page % 'Jo' + '<div itemscope itemtype="https://schema.org/MusicGroup"></div>')
+    assert info['username'] == 'jo' and info['fullname'] == 'Jo'
