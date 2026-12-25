@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+* Add extraction for DataLife Engine sites (username, fullname, image, group, location, registration, last visit, publication and comment counts). Read by the labels of the stock profile template in Russian, Ukrainian and English, since every site has its own markup: 543 of the 782 DLE sites that answered from maigret's database give a profile.
 * XenForo: the username no longer carries the member title ("New member") or a badge such as a verified tick on themes that put them next to or inside the name.
 * Allow `python-dateutil` 4.x.
 * Add extraction for 21 sites in maigret's top 500 that returned nothing: Discogs (the profile page, not only the API), Bandcamp fans, OpenStreetMap, Pexels, Kickstarter, DigitalOcean Community, Figma, DEV Community, Strava, note, Ultimate Guitar, Laracasts, Genius, Speaker Deck, HackerOne, crates.io, MusicBrainz, Speedrun.com, RubyGems, LinkedIn public profiles and Issuu

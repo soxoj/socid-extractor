@@ -760,6 +760,91 @@ def _gitea_profile(page):
     })
 
 
+_DLE_MONTHS = {
+    'янв': 1, 'фев': 2, 'мар': 3, 'апр': 4, 'мая': 5, 'май': 5, 'июн': 6,
+    'июл': 7, 'авг': 8, 'сен': 9, 'окт': 10, 'ноя': 11, 'дек': 12,
+    'січ': 1, 'лют': 2, 'бер': 3, 'кві': 4, 'тра': 5, 'чер': 6,
+    'лип': 7, 'сер': 8, 'вер': 9, 'жов': 10, 'лис': 11, 'гру': 12,
+    'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6,
+    'jul': 7, 'aug': 8, 'sep': 9, 'oct': 10, 'nov': 11, 'dec': 12,
+}
+# what stands where a value would be when the field is empty: a placeholder, or the
+# next label of a template that writes its labels without a colon
+_DLE_EMPTY = (
+    'неизвестно', 'не указано', 'не указан', 'unknown', 'not specified', '-', '—',
+    'о себе', 'немного о себе', 'номер icq', 'статус', 'подпись', 'главная',
+)
+
+
+def _dle_date(text):
+    """'29 ноября 2021, 19:30' -> '2021-11-29T19:30'. None for anything without a
+    day, a month name and a year: DLE also prints "Сегодня, 12:10" and "2 часа назад"."""
+    match = re.search(r'(\d{1,2})\s+([^\W\d]{3})[^\W\d]*\.?\s+(\d{4})(?:\D{1,4}(\d{1,2}):(\d{2}))?', text or '')
+    month = _DLE_MONTHS.get(match.group(2).lower()) if match else None
+    if not month:
+        return None
+    date = '%s-%02d-%02d' % (match.group(3), month, int(match.group(1)))
+    return date + ('T%02d:%s' % (int(match.group(4)), match.group(5)) if match.group(4) else '')
+
+
+def _dle_profile(page):
+    """Read a DataLife Engine user page, /user/<name>/ or ?subaction=userinfo&user=<name>.
+
+    Every site ships its own userinfo template, so no class or id is shared. What
+    the templates keep are the labels of the stock ones, in Russian, Ukrainian or
+    the English language pack: "Регистрация:", "Заходил(а):", "Группа:", "Полное
+    имя:" and so on, each followed by its value in the same or the next element.
+    The page is flattened to text with the tags as separators and each value is
+    read after its label.
+
+    A page counts as a profile only when a registration date with a year follows its
+    label; the login box on every DLE page has a "Регистрация" link, but no date.
+    Counts are read only after a label with a colon: templates that drop it put the
+    number before the label as often as after.
+    """
+    body = re.sub(r'<(script|style)\b[\s\S]*?</\1>', '', page)
+    text = '|' + re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', '|', body)))
+    text = re.sub(r'(?:\| *)+', '|', text)
+
+    def after(labels, colon=False, read=lambda value: value):
+        # "Label: value", "Label:|value" or, without a colon, "|Label|value|". The first
+        # occurrence that reads wins: a label word is also a menu link on most sites
+        gap = r'\s*:+\s*\|?' if colon else r'\s*(?::+\s*\|?|\|)'
+        for match in re.finditer(r'\|\s*(?:' + labels + r')' + gap + r'\s*([^|]+?)\s*(?=\||$)', text, re.I):
+            value = match.group(1)
+            # an empty field is followed straight by the next label, "Label:" or "Label: value"
+            if value.lower() in _DLE_EMPTY or re.search(r':(?!\d\d\b)', value):
+                continue
+            if read(value):
+                return read(value)
+        return None
+
+    created_at = after(
+        r'Дата регистрации|Регистрация|Зарегистрирован|Реєстрація'
+        r'|Registration date|Date of registration|Register date|Registration|Registered', read=_dle_date)
+    if not created_at:
+        return '{}'
+
+    def number(labels):
+        return after(labels, colon=True, read=lambda value: re.sub(r'\D', '', _search_group(r'^(\d[\d\s]*)', value) or ''))
+
+    username = _search_group(r'/user/([^/"\'?]+)/rss\.xml', page)
+    return json.dumps({
+        'username': unquote(username) if username else after(r'Пользователь|Користувач|User', colon=True),
+        'fullname': after(r'Полное имя|Имя|Full name'),
+        'image': _search_group(r'<img[^>]*\ssrc="((?:https?:)?//[^"]*/uploads/fotos/[^"]+)"', page),
+        'role': after(r'Группа|Група|Group'),
+        'location': after(r'Место жительства|Откуда|Місце проживання|Location|Residence'),
+        'created_at': created_at,
+        'latest_activity_at': after(
+            r'Последнее посещение|Последняя активность|Последний визит|Последний вход'
+            r'|Заходил\(а\)|Заходив\(ла\)|Last visit|Last date', read=_dle_date),
+        'posts_count': number(r'Количество публикаций|Кол-во публикаций|Публикаций|Number of publications'),
+        'comments_count': number(
+            r'Количество комментариев|Кол-во комментариев|Всего комментариев|Комментариев|Number of comments'),
+    })
+
+
 def _bbpress_profile(page):
     """Read what a bbPress forum shows about one member.
 
@@ -7145,6 +7230,25 @@ schemes = {
             'created_at': lambda x: x.get('created_at'),
             'follower_count': lambda x: x.get('follower_count'),
             'following_count': lambda x: x.get('following_count'),
+        },
+    },
+    'DataLife Engine': {
+        # dle_root and dle_login_hash are set by the engine's own inline script on
+        # every page; whether the page is a profile is decided in the transform
+        'flags': ['dle_root', 'dle_login_hash'],
+        'regex': r'^([\s\S]+)$',
+        'extract_json': True,
+        'transforms': [_dle_profile],
+        'fields': {
+            'username': lambda x: x.get('username'),
+            'fullname': lambda x: x.get('fullname'),
+            'image': lambda x: x.get('image'),
+            'role': lambda x: x.get('role'),
+            'location': lambda x: x.get('location'),
+            'created_at': lambda x: x.get('created_at'),
+            'latest_activity_at': lambda x: x.get('latest_activity_at'),
+            'posts_count': lambda x: x.get('posts_count'),
+            'comments_count': lambda x: x.get('comments_count'),
         },
     },
     'bbPress': {
