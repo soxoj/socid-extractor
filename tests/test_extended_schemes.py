@@ -537,3 +537,98 @@ def test_gitea_profile_edge_cases():
     # the same chrome without a followers link (an organisation page) names nobody
     org = GITEA_PROFILE.replace('<a href="/lunny?tab=followers">', '<a href="/lunny?tab=members">')
     assert extract(org) == {}
+
+
+# DataLife Engine: three userinfo templates as sites ship them, cut to the profile
+# block with the people replaced. dle_root and dle_login_hash come from the inline
+# script the engine puts on every page.
+DLE_CHROME = """<script>
+var dle_root       = '/';
+var dle_login_hash = '0123456789abcdef0123456789abcdef01234567';
+</script>
+<ul class="login-menu"><li><a href="/index.php?do=register">Регистрация</a></li><li><a href="/index.php?do=lostpassword">Забыли пароль?</a></li></ul>
+"""
+
+DLE_STOCK_PROFILE = DLE_CHROME + """<div class="userinfo">
+<img src="//dle.example.org/uploads/fotos/foto_17.jpg" alt="">
+<h1>Пользователь: tavi</h1>
+<ul>
+<li><span class="grey">Полное имя:</span> <b>Тави Орлов</b></li>
+<li><span class="grey">Группа:</span> <span style="color:red">Журналисты</span></li>
+<li><span class="grey">Место жительства:</span> Сызрань</li>
+<li><span class="grey">Количество публикаций:</span> 1 204 [<a href="/user/tavi/news/">Просмотреть все публикации</a>, <a href="/user/tavi/rss.xml">RSS</a>]</li>
+<li><span class="grey">Количество комментариев:</span> 37 [<a href="/index.php?do=lastcomments&amp;userid=17">Последние комментарии</a>]</li>
+<li><span class="grey">Дата регистрации:</span> 29 ноября 2021, 19:30</li>
+<li><span class="grey">Последнее посещение:</span> Сегодня, 12:10</li>
+</ul>
+</div>
+"""
+
+DLE_BARE_LABELS_PROFILE = DLE_CHROME + """<div class="usp">
+<div class="usp__name"><h1>Пользователь tavi</h1></div>
+<ul class="usp__list">
+<li><div>Имя</div><div>Неизвестно</div></li>
+<li><div>Место жительства</div><div>Неизвестно</div></li>
+<li><div>Зарегистрирован</div><div>16 февраля 2018 09:49</div></li>
+<li><div>Последняя активность</div><div>15 декабря 2026 14:27</div></li>
+<li><div>Группа</div><div>Посетители</div></li>
+<li><div>Кол-во публикаций</div><div>723 [ <a href="/user/tavi/news/">Просмотреть все публикации</a> ]</div></li>
+</ul>
+</div>
+"""
+
+DLE_ENGLISH_PROFILE = DLE_CHROME + """<table class="userinfo">
+<tr><td>User: </td><td><b>tavi</b></td></tr>
+<tr><td>Full Name: </td><td></td></tr>
+<tr><td>Registration Date: </td><td>26 April 2016 05:49</td></tr>
+<tr><td>Last Date: </td><td>3 November 2026 04:08</td></tr>
+<tr><td>Group:</td><td>Editors</td></tr>
+</table>
+"""
+
+
+def test_dle_profile_page():
+    """DataLife Engine: the stock template, one with bare labels, the English pack."""
+    assert extract(DLE_STOCK_PROFILE) == {
+        '_extractor': 'DataLife Engine',
+        'username': 'tavi',
+        'fullname': 'Тави Орлов',
+        'image': '//dle.example.org/uploads/fotos/foto_17.jpg',
+        'role': 'Журналисты',
+        'location': 'Сызрань',
+        'created_at': '2021-11-29T19:30',
+        'posts_count': '1204',
+        'comments_count': '37',
+    }
+
+    # labels without a colon and placeholders in the empty fields. Neither the count
+    # nor the username is read: no colon after the one, no RSS link for the other
+    info = extract(DLE_BARE_LABELS_PROFILE)
+    assert info == {
+        '_extractor': 'DataLife Engine',
+        'role': 'Посетители',
+        'created_at': '2018-02-16T09:49',
+        'latest_activity_at': '2026-12-15T14:27',
+    }
+
+    info = extract(DLE_ENGLISH_PROFILE)
+    assert info == {
+        '_extractor': 'DataLife Engine',
+        'username': 'tavi',
+        'role': 'Editors',
+        'created_at': '2016-04-26T05:49',
+        'latest_activity_at': '2026-11-03T04:08',
+    }
+
+
+def test_dle_profile_edge_cases():
+    """DataLife Engine: a Ukrainian date, a page that is not a profile."""
+    ukrainian = DLE_STOCK_PROFILE.replace('Дата регистрации:</span> 29 ноября 2021, 19:30', 'Реєстрація:</span> 12 квітня 2024 19:37')
+    assert extract(ukrainian)['created_at'] == '2024-04-12T19:37'
+
+    # any other page of the site has the same chrome, with its "Регистрация" link
+    assert extract(DLE_CHROME + '<h1>Новости</h1><p>Регистрация: открыта до 1 марта</p>') == {}
+
+    # a date without a year ("Сегодня, 12:10") does not make a profile
+    today = DLE_ENGLISH_PROFILE.replace('26 April 2016 05:49', 'Today, 05:49')
+    assert extract(today) == {}
