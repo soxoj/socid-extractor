@@ -1976,6 +1976,19 @@ def test_gitea_forgejo():
     assert info.get('following_count', '').isdigit()
 
 
+def test_gitea_1_21_and_older():
+    """Gitea 1.21 and older"""
+    # an instance still on 1.21, whose profile page has no #profile-avatar-card
+    info = extract(parse('https://git.nora.codes/nora')[0])
+
+    assert info.get('_extractor') == 'Gitea 1.21 and older'
+    assert info.get('username') == 'nora'
+    assert info.get('created_at') == '2019-01-23T19:18:14Z'
+    assert info.get('website') == 'https://nora.codes'
+    assert info.get('image', '').startswith('https://git.nora.codes/avatars/')
+    assert info.get('follower_count', '').isdigit()
+
+
 def test_bbpress():
     """bbPress"""
     # the WordPress support forums are the largest bbPress board there is, and

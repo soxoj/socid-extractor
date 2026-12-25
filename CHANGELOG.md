@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+* Gitea 1.21 and older: a second scheme for instances whose profile page predates the avatar card the `Gitea / Forgejo` scheme looks for (username, fullname, image, registration, location, website, follower and following counts). 61 of the 558 Gitea instances that answered from maigret's database run such a version.
 * XenForo: the username no longer carries the member title ("New member") or a badge such as a verified tick on themes that put them next to or inside the name.
 * Allow `python-dateutil` 4.x.
 * Add extraction for 21 sites in maigret's top 500 that returned nothing: Discogs (the profile page, not only the API), Bandcamp fans, OpenStreetMap, Pexels, Kickstarter, DigitalOcean Community, Figma, DEV Community, Strava, note, Ultimate Guitar, Laracasts, Genius, Speaker Deck, HackerOne, crates.io, MusicBrainz, Speedrun.com, RubyGems, LinkedIn public profiles and Issuu

@@ -760,6 +760,63 @@ def _gitea_profile(page):
     })
 
 
+def _gitea_legacy_profile(page):
+    """Read the user page of Gitea 1.21 and older, which has no #profile-avatar-card.
+
+    What 1.8 to 1.21 share is <span class="username text center"> for the username
+    and the og: tags. The rest moved between versions and is read where it is found:
+    follower counts are links to /<user>/followers up to 1.9 and to ?tab=followers
+    later, with the number before the label or in a label after it; the date is
+    plain English text ("Joined on Apr 09, 2021") on the oldest versions and a datetime
+    attribute on the later ones, RFC 1123 on 1.19 and ISO 8601 on 1.21. Location and website appear from 1.15 on, next to their icons.
+    A translated date without the attribute is left out rather than guessed.
+    """
+    username = _search_group(r'<span class="username text center">\s*([^<\s][^<]*?)\s*</span>', page)
+    if not username:
+        return '{}'
+    username = html.unescape(username)
+
+    def og(prop):
+        value = _search_group(r'<meta property="og:' + prop + r'" content="([^"]*)"', page)
+        return (html.unescape(value).strip() or None) if value else None
+
+    def count(tab):
+        link = _search_group(
+            r'<a[^>]*href="[^"]*/' + re.escape(username) + r'(?:\?tab=|/)' + tab + r'"[^>]*>([\s\S]*?)</a>', page)
+        number = _search_group(r'(\d[\d,.\s]*)', re.sub(r'<[^>]+>', '', link or ''))
+        return re.sub(r'[^0-9]', '', number) if number else None
+
+    def beside(icon, pattern):
+        # the <li> that carries the icon; icons are <i> up to 1.12 and <svg> after
+        item = _search_group(r'<li>\s*<(?:i|svg)[^>]*octicon-' + icon + r'\b([\s\S]*?)</li>', page)
+        return _search_group(pattern, item or '')
+
+    joined = beside('(?:clock|calendar)', r'\s(?:datetime|date)="([^"]+)"')
+    if joined and not joined[0].isdigit():
+        # 1.19 writes the attribute as RFC 1123: "Tue, 03 Jun 2025 14:26:52 +0300"
+        joined = parse_datetime_str(html.unescape(joined)).isoformat()
+    if not joined:
+        text = beside('(?:clock|calendar)', r'Joined on\s+([A-Z][a-z]{2} \d{1,2}, \d{4})')
+        if text:
+            joined = parse_datetime_str(text).strftime('%Y-%m-%d')
+
+    image = og('image')
+    if image and re.match(r'https?://(?:localhost|127\.0\.0\.1|\[::1\])(?:[:/]|$)', image):
+        image = None  # an instance whose ROOT_URL was never set links avatars to itself
+    title = og('title')
+    location = beside('location', r'<span[^>]*>\s*([^<]+?)\s*</span>') or beside('location', r'>\s*([^<>\s][^<>]*?)\s*$')
+    return json.dumps({
+        'username': username,
+        'fullname': title if title and title != username else None,
+        'image': image,
+        'created_at': joined,
+        'location': html.unescape(location) if location else None,
+        'website': beside('link', r'<a[^>]*href="([^"]+)"'),
+        'follower_count': count('followers'),
+        'following_count': count('following'),
+    })
+
+
 def _bbpress_profile(page):
     """Read what a bbPress forum shows about one member.
 
@@ -7143,6 +7200,24 @@ schemes = {
             'fullname': lambda x: x.get('fullname'),
             'image': lambda x: x.get('image'),
             'created_at': lambda x: x.get('created_at'),
+            'follower_count': lambda x: x.get('follower_count'),
+            'following_count': lambda x: x.get('following_count'),
+        },
+    },
+    'Gitea 1.21 and older': {
+        # no url_hints: the instances are self-hosted under any name. Listed after
+        # 'Gitea / Forgejo', which keeps every page that has #profile-avatar-card
+        'flags': ['<span class="username text center">', 'property="og:type" content="profile"'],
+        'regex': r'^([\s\S]+)$',
+        'extract_json': True,
+        'transforms': [_gitea_legacy_profile],
+        'fields': {
+            'username': lambda x: x.get('username'),
+            'fullname': lambda x: x.get('fullname'),
+            'image': lambda x: x.get('image'),
+            'created_at': lambda x: x.get('created_at'),
+            'location': lambda x: x.get('location'),
+            'website': lambda x: x.get('website'),
             'follower_count': lambda x: x.get('follower_count'),
             'following_count': lambda x: x.get('following_count'),
         },
