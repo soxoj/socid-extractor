@@ -3185,7 +3185,7 @@ def test_scheme_names_are_unique():
     from collections import Counter
     from pathlib import Path
 
-    source = (Path(__file__).parent.parent / 'socid_extractor' / 'schemes.py').read_text()
+    source = (Path(__file__).parent.parent / 'socid_extractor' / 'schemes.py').read_text(encoding='utf-8')
     for node in ast.walk(ast.parse(source)):
         if (
             isinstance(node, ast.Assign)
