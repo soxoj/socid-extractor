@@ -115,12 +115,6 @@ def get_ucoz_uid_node(dom):
 def extract_periscope_uid(text):
     userId = re.search(r'"userId":"([\w\d]*)"}', text)
     return userId.group(1)
-    
-def get_mymail_uid(username):
-    # TODO: move to external function
-    import requests
-    req = requests.get('http://appsmail.ru/platform/mail/' + username)
-    return req.json()['uid']
 
 
 _GRAVATAR_BARE_ROOT_RE = re.compile(
