@@ -72,7 +72,7 @@ def revision():
 
 	methods_without_tests = []
 
-	with open('METHODS.md', 'w') as f:
+	with open('METHODS.md', 'w', encoding='utf-8') as f:
 		f.write("""# Supported sites and methods
 
 | № | Method | Test data | Notes |
