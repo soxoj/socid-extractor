@@ -16,6 +16,20 @@ def test_lemmy_api():
     assert info.get('username') == 'Dave'
 
 
+def test_misskey_api():
+    """Misskey API"""
+    import requests
+    # the endpoint only answers POST, which parse() does not send
+    page = requests.post('https://misskey.io/api/users/show', json={'username': 'syuilo'}, headers=HEADERS, timeout=10)
+    assert page.status_code == 200
+    info = extract(page.text)
+
+    assert info.get('_extractor') == 'Misskey API'
+    assert info.get('username') == 'syuilo'
+    assert info.get('created_at', '').startswith('20')
+    assert info.get('posts_count', '').isdigit()
+
+
 @pytest.mark.skip(reason="VK web is SPA; static fetch has no embed with ownerId (2026)")
 def test_vk_user_profile_full():
     """VK user profile"""
