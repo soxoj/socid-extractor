@@ -20,8 +20,11 @@ guarded by `assert extract(html) == {}` so the fallback genuinely fires (a
 scheme that ever starts matching one fails test_fixture_is_uncovered loudly).
 """
 
+import json
 import os
+import sys
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 
@@ -238,6 +241,32 @@ def test_thin_page_short_circuits(monkeypatch):
 def test_no_key_returns_empty(monkeypatch):
     monkeypatch.delenv('OPENAI_API_KEY', raising=False)
     assert ai_fallback.extract_with_ai(_load('profile_reader')) == {}
+
+
+def _fake_openai(create):
+    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    return SimpleNamespace(OpenAI=lambda: client)
+
+
+def test_request_fits_a_reasoning_model(monkeypatch):
+    # Answers like OpenAI's docs describe gpt-6-luna: max_tokens is rejected, and
+    # temperature is rejected unless reasoning effort is 'none'. A shut-down model fails too.
+    def create(extra_body=None, **kwargs):
+        kwargs.update(extra_body or {})
+        if kwargs['model'] != 'gpt-6-luna':
+            raise RuntimeError('model_not_found')
+        if 'max_tokens' in kwargs:
+            raise RuntimeError("Unsupported parameter: 'max_tokens'")
+        if 'temperature' in kwargs and kwargs.get('reasoning_effort') != 'none':
+            raise RuntimeError("Unsupported value: 'temperature'")
+        assert kwargs['max_completion_tokens'] == 256
+        content = json.dumps({'username': 'davidk_reads', 'fullname': 'David Kessler'})
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content))])
+
+    monkeypatch.setenv('OPENAI_API_KEY', 'sk-test')
+    monkeypatch.setitem(sys.modules, 'openai', _fake_openai(create))
+    assert ai_fallback.extract_with_ai(_load('profile_reader')) == {
+        'username': 'davidk_reads', 'fullname': 'David Kessler', '_extractor': 'ai_fallback'}
 
 
 # ── Layer 2: the real model (gated) ─────────────────────────────────────────

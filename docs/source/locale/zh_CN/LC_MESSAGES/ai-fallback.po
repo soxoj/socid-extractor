@@ -177,13 +177,14 @@ msgstr "一次模型调用"
 #: ../../source/ai-fallback.rst:98 f5ea2a323e1e452cba44eafb8dc33716
 #, python-brace-format
 msgid ""
-"Lazily ``import openai`` and make a single ``gpt-4o`` call — "
-"``temperature=0``, ``max_tokens=256``, ``response_format={'type': "
+"Lazily ``import openai`` and make a single ``gpt-6-luna`` call — "
+"``reasoning_effort='none'``, ``temperature=0``, "
+"``max_completion_tokens=256``, ``response_format={'type': "
 "'json_object'}``. The current date is injected into the **user** turn so the"
 " model can resolve relative dates."
 msgstr ""
-"惰性地 ``import openai`` 并发起一次 ``gpt-4o`` 调用——``temperature=0``\\ 、\\ "
-"``max_tokens=256``\\ 、\\ ``response_format={'type': 'json_object'}``\\ "
+"惰性地 ``import openai`` 并发起一次 ``gpt-6-luna`` 调用——``reasoning_effort='none'``\\ 、\\ "
+"``temperature=0``\\ 、\\ ``max_completion_tokens=256``\\ 、\\ ``response_format={'type': 'json_object'}``\\ "
 "。当前日期被注入到\\ **用户**\\ 轮次中，以便模型能够解析相对日期。"
 
 #: ../../source/ai-fallback.rst:102 7a2a198e39c040b4999cdf14040f0cd2
@@ -407,18 +408,19 @@ msgstr "**单次 ``json_object`` 调用，无重试**——响应是首次尝试
 
 #: ../../source/ai-fallback.rst:198 bb826e627f9c4571a725d927fed1072b
 msgid ""
-"**``max_tokens=256``** plus the \"omit any key you cannot fill\" instruction"
+"**``max_completion_tokens=256``** plus the \"omit any key you cannot fill\" instruction"
 " trims the output side."
-msgstr "**``max_tokens=256``** 加上“省略任何你无法填充的键”这一指令，削减了输出侧。"
+msgstr "**``max_completion_tokens=256``** 加上“省略任何你无法填充的键”这一指令，削减了输出侧。"
 
 #: ../../source/ai-fallback.rst:201 72cb779f378748aaafa35424da3f6251
 msgid ""
-"In practice a call costs roughly **$0.007–0.01** on ``gpt-4o``, and **$0** "
-"on thin or no-key pages. The model is a single constant, ``MODEL = "
-"'gpt-4o'``, so swapping to a newer model is a one-line change."
+"At OpenAI's list price a call should cost less than **$0.001** on "
+"``gpt-6-luna``, and **$0** on thin or no-key pages. The model is a single "
+"constant, ``MODEL = 'gpt-6-luna'``. Before swapping it, check that the new "
+"model accepts the parameters of the call."
 msgstr ""
-"实际上，在 ``gpt-4o`` 上一次调用的成本大约为 **$0.007–0.01**\\ ，而在瘦页面或无密钥页面上为 **$0**\\ "
-"。模型是一个单一常量 ``MODEL = 'gpt-4o'``\\ ，因此切换到更新的模型只是一行改动。"
+"按 OpenAI 的标价，在 ``gpt-6-luna`` 上一次调用的成本应低于 **$0.001**\\ ，而在瘦页面或无密钥页面上为 **$0**\\ "
+"。模型是一个单一常量 ``MODEL = 'gpt-6-luna'``\\ 。更换模型之前，请确认新模型接受该调用的参数。"
 
 #: ../../source/ai-fallback.rst:206 6d5df3118a344f448dfc185f89de4849
 msgid "Quality bar"
@@ -461,11 +463,11 @@ msgstr ""
 
 #: ../../source/ai-fallback.rst:222 807f366bf7c04a4e99bcada2380bffa3
 msgid ""
-"A **gpt-4o-gated layer** marked ``ai_eval`` that drives real ``extract(page,"
+"A **gpt-6-luna-gated layer** marked ``ai_eval`` that drives real ``extract(page,"
 " use_ai_fallback=True)`` calls over frozen fixtures. It requires "
 "``OPENAI_API_KEY`` and is skipped otherwise."
 msgstr ""
-"一个标记为 ``ai_eval`` 的 **gpt-4o 门控层**\\ ，它在冻结的夹具上驱动真实的 ``extract(page, "
+"一个标记为 ``ai_eval`` 的 **gpt-6-luna 门控层**\\ ，它在冻结的夹具上驱动真实的 ``extract(page, "
 "use_ai_fallback=True)`` 调用。它需要 ``OPENAI_API_KEY``\\ ，否则会被跳过。"
 
 #: ../../source/ai-fallback.rst:235 dd1f3892a2ae44bb9687a67d542d878d
