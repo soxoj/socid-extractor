@@ -537,3 +537,47 @@ def test_gitea_profile_edge_cases():
     # the same chrome without a followers link (an organisation page) names nobody
     org = GITEA_PROFILE.replace('<a href="/lunny?tab=followers">', '<a href="/lunny?tab=members">')
     assert extract(org) == {}
+
+
+PEERTUBE_ACCOUNT = {
+    'url': 'https://tube.example/accounts/nell', 'name': 'nell', 'host': 'tube.example',
+    'avatars': [
+        {'width': 48, 'path': '/lazy-static/avatars/small.jpg', 'fileUrl': 'https://tube.example/lazy-static/avatars/small.jpg'},
+        {'width': 600, 'path': '/lazy-static/avatars/big.jpg', 'fileUrl': 'https://tube.example/lazy-static/avatars/big.jpg'},
+    ],
+    'id': 17, 'hostRedundancyAllowed': False, 'followingCount': 3, 'followersCount': 12,
+    'createdAt': '2022-03-04T05:06:07.080Z', 'displayName': 'Nell Example',
+    'description': 'Videos about bees', 'updatedAt': '2025-06-07T08:09:10.110Z', 'userId': 9,
+}
+
+
+def test_peertube_api_json():
+    info = extract(json.dumps(PEERTUBE_ACCOUNT))
+
+    assert info == {
+        '_extractor': 'PeerTube API',
+        'uid': '17',
+        'username': 'nell',
+        'fullname': 'Nell Example',
+        'bio': 'Videos about bees',
+        'image': 'https://tube.example/lazy-static/avatars/big.jpg',
+        'follower_count': '12',
+        'following_count': '3',
+        'created_at': '2022-03-04T05:06:07.080Z',
+        'updated_at': '2025-06-07T08:09:10.110Z',
+    }
+
+
+def test_peertube_api_avatar_shapes_and_errors():
+    # before 4.2: one 'avatar' object with a path only
+    old = dict(PEERTUBE_ACCOUNT, avatar={'path': '/lazy-static/avatars/old.png'})
+    del old['avatars']
+    assert extract(json.dumps(old))['image'] == 'https://tube.example/lazy-static/avatars/old.png'
+
+    bare = dict(PEERTUBE_ACCOUNT, avatars=[], description=None)
+    info = extract(json.dumps(bare))
+    assert info['username'] == 'nell'
+    assert 'image' not in info and 'bio' not in info
+
+    # what the endpoint says about an account it does not have
+    assert extract('{"type":"about:blank","title":"Not Found","detail":"Account not found","status":404}') == {}

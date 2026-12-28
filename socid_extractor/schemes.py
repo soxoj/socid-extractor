@@ -1895,6 +1895,17 @@ def _issuu_publisher(page):
     }
 
 
+def _peertube_avatar(x):
+    # 'avatars' is a list of sizes; before 4.2 it was a single 'avatar' object
+    pics = [a for a in x.get('avatars') or [x.get('avatar')] if isinstance(a, dict)]
+    if not pics:
+        return None
+    pic = max(pics, key=lambda a: a.get('width') or 0)
+    if pic.get('fileUrl'):
+        return pic['fileUrl']
+    return f"https://{x['host']}{pic['path']}" if pic.get('path') and x.get('host') else None
+
+
 schemes = {
     # IMPORTANT: extract() returns the FIRST matching scheme.
     # More specific schemes (more/stricter flags) must come BEFORE
@@ -7085,6 +7096,23 @@ schemes = {
             'from': r'^(?P<base>https?://[^/?#]+)/u/(?P<username>[A-Za-z0-9_-]+(?:@[A-Za-z0-9.-]+(?::[0-9]+)?)?)(?:/?(?:[?#].*)?)$',
             'to': '{base}/api/v3/user?username={username}',
         }],
+    },
+    'PeerTube API': {
+        # GET /api/v1/accounts/<name>
+        'flags': ['"hostRedundancyAllowed"', '"followersCount"', '"displayName"'],
+        'regex': r'^\s*(\{[\s\S]+\})\s*$',
+        'extract_json': True,
+        'fields': {
+            'uid': lambda x: x.get('id'),
+            'username': lambda x: x.get('name'),
+            'fullname': lambda x: x.get('displayName') or None,
+            'bio': lambda x: x.get('description') or None,
+            'image': _peertube_avatar,
+            'follower_count': lambda x: x.get('followersCount'),
+            'following_count': lambda x: x.get('followingCount'),
+            'created_at': lambda x: x.get('createdAt'),
+            'updated_at': lambda x: x.get('updatedAt'),
+        },
     },
     'NodeBB API': {
         'flags': ['"userslug"', '"joindate"', '"postcount"', '"icon:bgColor"', '"email:confirmed"'],
