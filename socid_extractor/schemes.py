@@ -2459,6 +2459,17 @@ def _torre_link(person, name):
     return next((_url_tail(i['address']) for i in person['links'] if i.get('name') == name), None)
 
 
+def _peertube_avatar(x):
+    # 'avatars' is a list of sizes; before 4.2 it was a single 'avatar' object
+    pics = [a for a in x.get('avatars') or [x.get('avatar')] if isinstance(a, dict)]
+    if not pics:
+        return None
+    pic = max(pics, key=lambda a: a.get('width') or 0)
+    if pic.get('fileUrl'):
+        return pic['fileUrl']
+    return f"https://{x['host']}{pic['path']}" if pic.get('path') and x.get('host') else None
+
+
 schemes = {
     # IMPORTANT: extract() returns the FIRST matching scheme.
     # More specific schemes (more/stricter flags) must come BEFORE
@@ -8930,6 +8941,23 @@ schemes = {
             'links': lambda x: [u for u in _http_links(*(
                 parse_qs(urlparse(a['href']).query).get('url', [None])[0] for a in x.select('a[href*="/l.php?url="]')
             )) if not u.startswith('https://hearthis.at')] or None,
+        },
+    },
+    'PeerTube API': {
+        # GET /api/v1/accounts/<name>
+        'flags': ['"hostRedundancyAllowed"', '"followersCount"', '"displayName"'],
+        'regex': r'^\s*(\{[\s\S]+\})\s*$',
+        'extract_json': True,
+        'fields': {
+            'uid': lambda x: x.get('id'),
+            'username': lambda x: x.get('name'),
+            'fullname': lambda x: x.get('displayName') or None,
+            'bio': lambda x: x.get('description') or None,
+            'image': _peertube_avatar,
+            'follower_count': lambda x: x.get('followersCount'),
+            'following_count': lambda x: x.get('followingCount'),
+            'created_at': lambda x: x.get('createdAt'),
+            'updated_at': lambda x: x.get('updatedAt'),
         },
     },
 }

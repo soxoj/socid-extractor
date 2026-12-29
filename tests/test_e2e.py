@@ -3134,3 +3134,15 @@ def test_sofurry():
 
     assert info.get('username') == 'Toumal'
     assert 'furaffinity.net/user/Toumal' in info.get('links')
+
+
+def test_peertube_api():
+    """PeerTube API"""
+    body, status = parse('https://framatube.org/api/v1/accounts/framasoft', timeout=10)
+    assert status == 200
+    info = extract(body)
+
+    assert info.get('_extractor') == 'PeerTube API'
+    assert info.get('username') == 'framasoft'
+    assert info.get('created_at', '').startswith('20')
+    assert info.get('follower_count', '').isdigit()
