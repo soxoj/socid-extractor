@@ -7420,6 +7420,9 @@ schemes = {
     },
     'OpenStreetMap user': {
         'url_hints': ('openstreetmap.org/user/',),
+        # 429 for a browser User-Agent sent by a non-browser client
+        'request_hosts': ('openstreetmap.org',),
+        'request_headers': {'User-Agent': BOT_USER_AGENT},
         'flags': ['<body class="users users-show"', 'class="content-heading', 'heatmap'],
         'regex': r'^([\s\S]+)$',
         'extract_json': True,
