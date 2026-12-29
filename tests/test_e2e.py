@@ -2193,6 +2193,100 @@ def test_phpbb_subsilver2():
     assert info.get('role') == 'Site Admin'
 
 
+@pytest.mark.rate_limited  # profile data is missing from pages served to GitHub Actions
+def test_partyflock_user():
+    """Partyflock user"""
+    info = extract(parse('https://partyflock.nl/user/adam')[0])
+
+    assert info.get('uid') == '1394837'
+    assert info.get('username') == 'Adam'
+    assert info.get('city') == 'Leusden'
+    assert info.get('location') == 'Leusden, Utrecht'
+    assert info.get('country') == 'Nederland'
+    assert info.get('created_at') == '2016-08-14 09:01'
+    assert int(info.get('partyflock_events_count')) >= 4
+
+
+def test_younow_broadcast_info_api():
+    """YouNow broadcast info API"""
+    info = extract(parse('https://api.younow.com/php/api/broadcast/info/user=blue/')[0])
+
+    assert info.get('uid') == '1520408'
+
+
+def test_newsifier_user():
+    """Newsifier user"""
+    info = extract(parse('https://www.f1maximaal.nl/user/Supermax-')[0])
+
+    assert info.get('uid') == '5080'
+    assert info.get('username') == 'Supermax-'
+    assert 'newsifier' in info.get('image')
+    assert int(info.get('likes_count')) > 14000
+    assert info.get('latest_activity_at').endswith('Z')
+
+
+def test_pepper_user():
+    """Pepper user"""
+    info = extract(parse('https://www.mydealz.de/profile/blue')[0])
+
+    assert info.get('uid') == '1626506'
+    assert info.get('username') == 'blue'
+    assert info.get('created_at') == '2020-06-26 09:55:14 UTC'
+    assert info.get('is_private') == 'False'
+
+
+def test_pixelfed_profile():
+    """Pixelfed profile"""
+    info = extract(parse('https://fotofed.nl/ruud')[0])
+
+    assert info.get('uid') == '401382138514382849'
+    assert info.get('username') == 'ruud'
+    assert info.get('fullname')
+    assert int(info.get('follower_count')) > 0
+
+
+@pytest.mark.rate_limited  # Cloudflare challenges plain requests now and then
+# Since 23.12.2026 Cloudflare answers clients without a browser TLS
+# fingerprint with a "Just a moment..." challenge.
+@pytest.mark.github_failed
+def test_escapetalk_profile():
+    """Escapetalk profile"""
+    curl_requests = pytest.importorskip('curl_cffi.requests')
+    response = curl_requests.get('https://escapetalk.nl/profiel/ironval', impersonate='chrome', timeout=30)
+    if response.status_code == 403:
+        pytest.skip('Escapetalk answered with a Cloudflare challenge')
+    info = extract(response.text)
+
+    assert info.get('username') == 'Ironval'
+    assert info.get('created_at') == '2022-11-01'
+    assert int(info.get('escapetalk_rooms_count')) > 0
+
+
+def test_frfans_profile():
+    """FR-Fans profile"""
+    info = extract(parse('https://www.fr-fans.nl/profiel/feyenaarder')[0])
+
+    assert info.get('username') == 'feyenaarder'
+    assert info.get('created_at') == '2021-08-27'
+    assert 'latest_activity_at' not in info
+
+
+def test_bierista_profile():
+    """Bierista profile"""
+    info = extract(parse('https://bierista.nl/profiles/finja.oldenhage')[0])
+
+    assert info.get('username') == 'finja.oldenhage'
+    assert info.get('fullname') == 'Finja Oldenhage'
+    assert info.get('location')
+
+
+def test_phpbb_profile_without_guest_search():
+    """phpBB profile on a board that hides search from guests"""
+    info = extract(parse('https://www.ovinnederland.nl/memberlist.php?mode=viewprofile&u=71')[0])
+
+    assert info.get('uid') == '71'
+    assert info.get('username') == 'Meltrain'
+    assert info.get('created_at')
 # Discogs answers anything that is not a browser TLS handshake with a Cloudflare
 # challenge; maigret gets the page through curl_cffi. The fixture test in
 # test_socid_improvements.py covers the scheme offline.
