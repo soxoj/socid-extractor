@@ -2193,6 +2193,382 @@ def test_phpbb_subsilver2():
     assert info.get('role') == 'Site Admin'
 
 
+@pytest.mark.rate_limited  # profile data is missing from pages served to GitHub Actions
+def test_partyflock_user():
+    """Partyflock user"""
+    info = extract(parse('https://partyflock.nl/user/adam')[0])
+
+    assert info.get('uid') == '1394837'
+    assert info.get('username') == 'Adam'
+    assert info.get('city') == 'Leusden'
+    assert info.get('location') == 'Leusden, Utrecht'
+    assert info.get('country') == 'Nederland'
+    assert info.get('created_at') == '2016-08-14 09:01'
+    assert int(info.get('partyflock_events_count')) >= 4
+
+
+def test_younow_broadcast_info_api():
+    """YouNow broadcast info API"""
+    info = extract(parse('https://api.younow.com/php/api/broadcast/info/user=blue/')[0])
+
+    assert info.get('uid') == '1520408'
+
+
+def test_newsifier_user():
+    """Newsifier user"""
+    info = extract(parse('https://www.f1maximaal.nl/user/Supermax-')[0])
+
+    assert info.get('uid') == '5080'
+    assert info.get('username') == 'Supermax-'
+    assert 'newsifier' in info.get('image')
+    assert int(info.get('likes_count')) > 14000
+    assert info.get('latest_activity_at').endswith('Z')
+
+
+def test_pepper_user():
+    """Pepper user"""
+    info = extract(parse('https://www.mydealz.de/profile/blue')[0])
+
+    assert info.get('uid') == '1626506'
+    assert info.get('username') == 'blue'
+    assert info.get('created_at') == '2020-06-26 09:55:14 UTC'
+    assert info.get('is_private') == 'False'
+
+
+def test_pixelfed_profile():
+    """Pixelfed profile"""
+    info = extract(parse('https://fotofed.nl/ruud')[0])
+
+    assert info.get('uid') == '401382138514382849'
+    assert info.get('username') == 'ruud'
+    assert info.get('fullname')
+    assert int(info.get('follower_count')) > 0
+
+
+@pytest.mark.rate_limited  # Cloudflare challenges plain requests now and then
+# Since 23.12.2026 Cloudflare answers clients without a browser TLS
+# fingerprint with a "Just a moment..." challenge.
+@pytest.mark.github_failed
+def test_escapetalk_profile():
+    """Escapetalk profile"""
+    curl_requests = pytest.importorskip('curl_cffi.requests')
+    response = curl_requests.get('https://escapetalk.nl/profiel/ironval', impersonate='chrome', timeout=30)
+    if response.status_code == 403:
+        pytest.skip('Escapetalk answered with a Cloudflare challenge')
+    info = extract(response.text)
+
+    assert info.get('username') == 'Ironval'
+    assert info.get('created_at') == '2022-11-01'
+    assert int(info.get('escapetalk_rooms_count')) > 0
+
+
+def test_frfans_profile():
+    """FR-Fans profile"""
+    info = extract(parse('https://www.fr-fans.nl/profiel/feyenaarder')[0])
+
+    assert info.get('username') == 'feyenaarder'
+    assert info.get('created_at') == '2021-08-27'
+    assert 'latest_activity_at' not in info
+
+
+def test_bierista_profile():
+    """Bierista profile"""
+    info = extract(parse('https://bierista.nl/profiles/finja.oldenhage')[0])
+
+    assert info.get('username') == 'finja.oldenhage'
+    assert info.get('fullname') == 'Finja Oldenhage'
+    assert info.get('location')
+
+
+def test_phpbb_profile_without_guest_search():
+    """phpBB profile on a board that hides search from guests"""
+    info = extract(parse('https://www.ovinnederland.nl/memberlist.php?mode=viewprofile&u=71')[0])
+
+    assert info.get('uid') == '71'
+    assert info.get('username') == 'Meltrain'
+    assert info.get('created_at')
+# Discogs answers anything that is not a browser TLS handshake with a Cloudflare
+# challenge; maigret gets the page through curl_cffi. The fixture test in
+# test_socid_improvements.py covers the scheme offline.
+@pytest.mark.rate_limited
+def test_discogs_user_page():
+    """Discogs user page"""
+    info = extract(parse('https://www.discogs.com/user/teo')[0])
+
+    assert info.get('username') == 'teo'
+    assert info.get('fullname') == 'Kevin Lewandowski'
+    assert info.get('is_employee') == 'True'
+    assert info.get('location') == 'Portland, Oregon, USA'
+    assert info.get('created_at') == '2000-10-12 00:00:00 UTC'
+    assert info.get('bio').startswith('Discogs founder.')
+    assert int(info.get('discogs_collection_count')) > 1000
+
+
+# Bandcamp serves GitHub's runners a page without the fan data (all five
+# jobs on #349 got no uid, each after three reruns); from a residential IP the
+# page has it every time. The fixture test covers the scheme in CI.
+@pytest.mark.github_failed
+def test_bandcamp_fan():
+    """Bandcamp fan"""
+    info = extract(parse('https://bandcamp.com/alex')[0])
+
+    assert info.get('uid') == '161'
+    assert info.get('username') == 'alex'
+    assert info.get('fullname') == 'Alex'
+    assert info.get('location') == 'Sydney, Australia'
+    assert info.get('image') == 'https://f4.bcbits.com/img/0015737555_10.jpg'
+    assert int(info.get('bandcamp_collection_count')) > 100
+    assert int(info.get('bandcamp_following_artists_count')) > 100
+
+
+def test_openstreetmap_user():
+    """OpenStreetMap user"""
+    info = extract(parse('https://www.openstreetmap.org/user/Steve')[0])
+
+    assert info.get('uid') == '1'
+    assert info.get('username') == 'Steve'
+    assert info.get('created_at') == '2005-09-13 00:00:00 UTC'
+    assert int(info.get('edit_count')) >= 1184
+    assert int(info.get('osm_traces_count')) >= 23
+
+
+@pytest.mark.rate_limited  # Cloudflare; maigret fetches it through curl_cffi
+def test_pexels_user():
+    """Pexels user"""
+    info = extract(parse('https://www.pexels.com/@jess')[0])
+
+    assert info.get('uid') == '1236348'
+    assert info.get('username') == 'Jess'
+    assert info.get('fullname') == 'Jessica Wen'
+    assert int(info.get('views_count')) > 30000
+
+
+@pytest.mark.rate_limited  # Cloudflare; maigret fetches it through curl_cffi
+def test_kickstarter_profile():
+    """Kickstarter profile"""
+    info = extract(parse('https://www.kickstarter.com/profile/zhovner')[0])
+
+    assert info.get('username') == 'zhovner'
+    assert info.get('fullname') == 'Pavel Zhovner'
+    assert int(info.get('kickstarter_backed_count')) >= 2
+
+
+def test_digitalocean_community_profile():
+    """DigitalOcean Community profile"""
+    info = extract(parse('https://www.digitalocean.com/community/users/alex')[0])
+
+    assert info.get('username') == 'alex'
+    assert info.get('bio') == 'Syneka Marketing'
+    assert info.get('created_at') == '2014-06-09T17:16:28.343Z'
+    assert info.get('digitalocean_questions_count') == '1'
+
+
+def test_figma_community_profile():
+    """Figma Community profile"""
+    info = extract(parse('https://www.figma.com/@alex')[0])
+
+    assert info.get('uid') == '1032443'
+    assert info.get('username') == 'alex'
+    assert info.get('fullname') == 'Alex Carr'
+    assert 'https://aacarr.com/' in info.get('links')
+    assert info.get('is_organization') == 'False'
+
+
+def test_figma_community_organization():
+    """Figma Community profile"""
+    # organisations are an Organization in the ld+json, not a Person
+    info = extract(parse('https://www.figma.com/@figma')[0])
+
+    assert info.get('uid') == '2480257'
+    assert info.get('username') == 'figma'
+    assert info.get('fullname') == 'Figma Community'
+    assert info.get('is_organization') == 'True'
+
+
+def test_dev_community_profile():
+    """DEV Community profile"""
+    info = extract(parse('https://dev.to/ben')[0])
+
+    assert info.get('uid') == '1'
+    assert info.get('username') == 'ben'
+    assert info.get('fullname') == 'Ben Halpern'
+    assert info.get('created_at') == '2015-12-27T04:02:17Z'
+    assert info.get('twitter_username') == 'bendhalpern'
+    assert info.get('github_username') == 'benhalpern'
+
+
+def test_strava_athlete():
+    """Strava athlete"""
+    info = extract(parse('https://www.strava.com/athletes/6063')[0])
+
+    assert info.get('uid') == '6063'
+    assert info.get('fullname') == 'Alex Mather'
+    assert info.get('country') == 'United States'
+
+
+def test_note_profile():
+    """note profile"""
+    info = extract(parse('https://note.com/alex')[0])
+
+    assert info.get('username') == 'alex'
+    assert info.get('fullname') == 'アレックス'
+    assert info.get('created_at') == '2014-04-07T19:29:51.000+09:00'
+    assert info.get('twitter_username') == 'aonsager'
+
+
+def test_ultimate_guitar_profile():
+    """Ultimate Guitar profile"""
+    info = extract(parse('https://www.ultimate-guitar.com/u/alex')[0])
+
+    assert info.get('uid') == '61211'
+    assert info.get('username') == 'alex'
+    assert info.get('created_at') == '2003-10-21T14:14:40-04:00'
+
+
+def test_laracasts_profile():
+    """Laracasts profile"""
+    info = extract(parse('https://laracasts.com/@JeffreyWay')[0])
+
+    assert info.get('uid') == '1770'
+    assert info.get('username') == 'JeffreyWay'
+    assert info.get('fullname') == 'Jeffrey Way'
+    assert info.get('twitter_username') == 'jeffrey_way'
+    assert info.get('github_username') == 'JeffreyWay'
+    assert int(info.get('level')) >= 59
+
+
+@pytest.mark.rate_limited  # Cloudflare; maigret fetches it through curl_cffi
+def test_genius_user():
+    """Genius user"""
+    info = extract(parse('https://genius.com/alex')[0])
+
+    assert info.get('uid') == '74'
+    assert info.get('username') == 'alex'
+    assert int(info.get('reputation')) >= 111
+
+
+def test_speaker_deck_profile():
+    """Speaker Deck profile"""
+    info = extract(parse('https://speakerdeck.com/alex')[0])
+
+    assert info.get('username') == 'alex'
+    assert info.get('fullname') == 'Alex Gaynor'
+    assert int(info.get('posts_count')) >= 23
+    assert info.get('is_pro') == 'False'
+
+
+def test_speaker_deck_profile_pro():
+    """Speaker Deck profile"""
+    # PRO accounts carry a badge in front of the username
+    info = extract(parse('https://speakerdeck.com/jnunemaker')[0])
+
+    assert info.get('username') == 'jnunemaker'
+    assert info.get('fullname') == 'John Nunemaker'
+    assert info.get('is_pro') == 'True'
+    assert int(info.get('posts_count')) >= 32
+
+
+def test_hackerone_profile():
+    """HackerOne profile"""
+    info = extract(parse('https://hackerone.com/nahamsec')[0])
+
+    assert info.get('username') == 'nahamsec'
+    assert info.get('image').startswith('https://profile-photos.hackerone-user-content.com/')
+
+
+def test_crates_io_user_api():
+    """crates.io user API"""
+    info = extract(parse('https://crates.io/api/v1/users/alex')[0])
+
+    assert info.get('uid') == '163'
+    assert info.get('username') == 'alex'
+    assert info.get('fullname') == 'Alex Gaynor'
+    assert info.get('github_username') == 'alex'
+
+
+def test_crates_io_user_mutation():
+    """crates.io user API"""
+    assert mutate_url('https://crates.io/users/alex') == [('https://crates.io/api/v1/users/alex', set())]
+
+
+def test_musicbrainz_editor():
+    """MusicBrainz editor"""
+    info = extract(parse('https://musicbrainz.org/user/reosarevok')[0])
+
+    assert info.get('username') == 'reosarevok'
+    assert info.get('created_at') == '2007-05-31 16:05 UTC'
+    assert 'Auto-editor' in info.get('role')
+    assert int(info.get('edit_count')) > 3000000
+
+
+@pytest.mark.rate_limited  # Cloudflare; maigret fetches it through curl_cffi
+def test_speedrun_user():
+    """Speedrun.com user"""
+    info = extract(parse('https://www.speedrun.com/users/3Tau')[0])
+
+    assert info.get('uid') == 'pj0rkpwj'
+    assert info.get('username') == '3Tau'
+    assert info.get('created_at') == '2019-04-06 03:03:57 UTC'
+    assert int(info.get('speedrun_runs_count')) >= 10
+
+
+def test_rubygems_profile():
+    """RubyGems profile"""
+    info = extract(parse('https://rubygems.org/profiles/tenderlove')[0])
+
+    assert info.get('uid') == '207'
+    assert info.get('username') == 'tenderlove'
+    assert int(info.get('rubygems_gems_count')) > 100
+
+
+# LinkedIn sends anonymous clients it distrusts a 999 instead of the page.
+@pytest.mark.rate_limited
+def test_linkedin_public_profile():
+    """LinkedIn public profile"""
+    info = extract(parse('https://www.linkedin.com/in/alex')[0])
+
+    assert info.get('username') == 'alex'
+    assert info.get('fullname') == 'Alex Vauthey'
+    assert info.get('country_code') == 'US'
+
+
+def test_issuu_publisher():
+    """Issuu publisher"""
+    info = extract(parse('https://issuu.com/alex')[0])
+
+    assert info.get('username') == 'alex'
+    assert info.get('fullname') == 'Yong Fan Xie'
+    assert info.get('created_at') == '2025'
+
+
+def test_issuu_publisher_rsc():
+    """Issuu publisher"""
+    # maigret asks for the React Server Components payload, not the HTML
+    info = extract(parse('https://issuu.com/alex', headers={'RSC': '1'})[0])
+
+    assert info.get('username') == 'alex'
+    assert info.get('fullname') == 'Yong Fan Xie'
+
+
+# Cloudflare answers anything without a browser TLS fingerprint with a 403
+# challenge, from GitHub runners too; maigret fetches Vinted with curl_cffi
+# (protection: tls_fingerprint), and so does this test.
+@pytest.mark.github_failed
+def test_vinted_member_search():
+    """Vinted member search"""
+    curl_requests = pytest.importorskip('curl_cffi.requests')
+    url = 'https://www.vinted.co.uk/member/general/search?search_text=second_bloom'
+    response = curl_requests.get(url, impersonate='chrome', timeout=30)
+    if response.status_code == 403:
+        pytest.skip('Vinted answered with a Cloudflare challenge')
+    info = extract(response.text, request_url=url)
+
+    assert info.get('uid') == '130465473'
+    assert info.get('username') == 'second_bloom'
+    assert info.get('is_business') == 'True'
+    assert info.get('url') == 'https://www.vinted.co.uk/member/130465473'
+
+
 def test_35photo():
     """35photo"""
     info = extract(parse('https://35photo.pro/@mike007/')[0])
@@ -2444,7 +2820,6 @@ def test_makerworld():
 
     assert info.get('uid') == '3614949154'
     assert info.get('username') == 'BambuLab'
-
 
 
 @pytest.mark.skip(reason="site refuses plain requests; needs browser TLS impersonation, as maigret does")
@@ -2732,264 +3107,3 @@ def test_sofurry():
 
     assert info.get('username') == 'Toumal'
     assert 'furaffinity.net/user/Toumal' in info.get('links')
-# Discogs answers anything that is not a browser TLS handshake with a Cloudflare
-# challenge; maigret gets the page through curl_cffi. The fixture test in
-# test_socid_improvements.py covers the scheme offline.
-@pytest.mark.rate_limited
-def test_discogs_user_page():
-    """Discogs user page"""
-    info = extract(parse('https://www.discogs.com/user/teo')[0])
-
-    assert info.get('username') == 'teo'
-    assert info.get('fullname') == 'Kevin Lewandowski'
-    assert info.get('is_employee') == 'True'
-    assert info.get('location') == 'Portland, Oregon, USA'
-    assert info.get('created_at') == '2000-10-12 00:00:00 UTC'
-    assert info.get('bio').startswith('Discogs founder.')
-    assert int(info.get('discogs_collection_count')) > 1000
-
-
-# Bandcamp serves GitHub's runners a page without the fan data (all five
-# jobs on #349 got no uid, each after three reruns); from a residential IP the
-# page has it every time. The fixture test covers the scheme in CI.
-@pytest.mark.github_failed
-def test_bandcamp_fan():
-    """Bandcamp fan"""
-    info = extract(parse('https://bandcamp.com/alex')[0])
-
-    assert info.get('uid') == '161'
-    assert info.get('username') == 'alex'
-    assert info.get('fullname') == 'Alex'
-    assert info.get('location') == 'Sydney, Australia'
-    assert info.get('image') == 'https://f4.bcbits.com/img/0015737555_10.jpg'
-    assert int(info.get('bandcamp_collection_count')) > 100
-    assert int(info.get('bandcamp_following_artists_count')) > 100
-
-
-def test_openstreetmap_user():
-    """OpenStreetMap user"""
-    info = extract(parse('https://www.openstreetmap.org/user/Steve')[0])
-
-    assert info.get('uid') == '1'
-    assert info.get('username') == 'Steve'
-    assert info.get('created_at') == '2005-09-13 00:00:00 UTC'
-    assert int(info.get('edit_count')) >= 1184
-    assert int(info.get('osm_traces_count')) >= 23
-
-
-@pytest.mark.rate_limited  # Cloudflare; maigret fetches it through curl_cffi
-def test_pexels_user():
-    """Pexels user"""
-    info = extract(parse('https://www.pexels.com/@jess')[0])
-
-    assert info.get('uid') == '1236348'
-    assert info.get('username') == 'Jess'
-    assert info.get('fullname') == 'Jessica Wen'
-    assert int(info.get('views_count')) > 30000
-
-
-@pytest.mark.rate_limited  # Cloudflare; maigret fetches it through curl_cffi
-def test_kickstarter_profile():
-    """Kickstarter profile"""
-    info = extract(parse('https://www.kickstarter.com/profile/zhovner')[0])
-
-    assert info.get('username') == 'zhovner'
-    assert info.get('fullname') == 'Pavel Zhovner'
-    assert int(info.get('kickstarter_backed_count')) >= 2
-
-
-def test_digitalocean_community_profile():
-    """DigitalOcean Community profile"""
-    info = extract(parse('https://www.digitalocean.com/community/users/alex')[0])
-
-    assert info.get('username') == 'alex'
-    assert info.get('bio') == 'Syneka Marketing'
-    assert info.get('created_at') == '2014-06-09T17:16:28.343Z'
-    assert info.get('digitalocean_questions_count') == '1'
-
-
-def test_figma_community_profile():
-    """Figma Community profile"""
-    info = extract(parse('https://www.figma.com/@alex')[0])
-
-    assert info.get('uid') == '1032443'
-    assert info.get('username') == 'alex'
-    assert info.get('fullname') == 'Alex Carr'
-    assert 'https://aacarr.com/' in info.get('links')
-    assert info.get('is_organization') == 'False'
-
-
-def test_figma_community_organization():
-    """Figma Community profile"""
-    # organisations are an Organization in the ld+json, not a Person
-    info = extract(parse('https://www.figma.com/@figma')[0])
-
-    assert info.get('uid') == '2480257'
-    assert info.get('username') == 'figma'
-    assert info.get('fullname') == 'Figma Community'
-    assert info.get('is_organization') == 'True'
-
-
-def test_dev_community_profile():
-    """DEV Community profile"""
-    info = extract(parse('https://dev.to/ben')[0])
-
-    assert info.get('uid') == '1'
-    assert info.get('username') == 'ben'
-    assert info.get('fullname') == 'Ben Halpern'
-    assert info.get('created_at') == '2015-12-27T04:02:17Z'
-    assert info.get('twitter_username') == 'bendhalpern'
-    assert info.get('github_username') == 'benhalpern'
-
-
-def test_strava_athlete():
-    """Strava athlete"""
-    info = extract(parse('https://www.strava.com/athletes/6063')[0])
-
-    assert info.get('uid') == '6063'
-    assert info.get('fullname') == 'Alex Mather'
-    assert info.get('country') == 'United States'
-
-
-def test_note_profile():
-    """note profile"""
-    info = extract(parse('https://note.com/alex')[0])
-
-    assert info.get('username') == 'alex'
-    assert info.get('fullname') == 'アレックス'
-    assert info.get('created_at') == '2014-04-07T19:29:51.000+09:00'
-    assert info.get('twitter_username') == 'aonsager'
-
-
-def test_ultimate_guitar_profile():
-    """Ultimate Guitar profile"""
-    info = extract(parse('https://www.ultimate-guitar.com/u/alex')[0])
-
-    assert info.get('uid') == '61211'
-    assert info.get('username') == 'alex'
-    assert info.get('created_at') == '2003-10-21T14:14:40-04:00'
-
-
-def test_laracasts_profile():
-    """Laracasts profile"""
-    info = extract(parse('https://laracasts.com/@JeffreyWay')[0])
-
-    assert info.get('uid') == '1770'
-    assert info.get('username') == 'JeffreyWay'
-    assert info.get('fullname') == 'Jeffrey Way'
-    assert info.get('twitter_username') == 'jeffrey_way'
-    assert info.get('github_username') == 'JeffreyWay'
-    assert int(info.get('level')) >= 59
-
-
-@pytest.mark.rate_limited  # Cloudflare; maigret fetches it through curl_cffi
-def test_genius_user():
-    """Genius user"""
-    info = extract(parse('https://genius.com/alex')[0])
-
-    assert info.get('uid') == '74'
-    assert info.get('username') == 'alex'
-    assert int(info.get('reputation')) >= 111
-
-
-def test_speaker_deck_profile():
-    """Speaker Deck profile"""
-    info = extract(parse('https://speakerdeck.com/alex')[0])
-
-    assert info.get('username') == 'alex'
-    assert info.get('fullname') == 'Alex Gaynor'
-    assert int(info.get('posts_count')) >= 23
-    assert info.get('is_pro') == 'False'
-
-
-def test_speaker_deck_profile_pro():
-    """Speaker Deck profile"""
-    # PRO accounts carry a badge in front of the username
-    info = extract(parse('https://speakerdeck.com/jnunemaker')[0])
-
-    assert info.get('username') == 'jnunemaker'
-    assert info.get('fullname') == 'John Nunemaker'
-    assert info.get('is_pro') == 'True'
-    assert int(info.get('posts_count')) >= 32
-
-
-def test_hackerone_profile():
-    """HackerOne profile"""
-    info = extract(parse('https://hackerone.com/nahamsec')[0])
-
-    assert info.get('username') == 'nahamsec'
-    assert info.get('image').startswith('https://profile-photos.hackerone-user-content.com/')
-
-
-def test_crates_io_user_api():
-    """crates.io user API"""
-    info = extract(parse('https://crates.io/api/v1/users/alex')[0])
-
-    assert info.get('uid') == '163'
-    assert info.get('username') == 'alex'
-    assert info.get('fullname') == 'Alex Gaynor'
-    assert info.get('github_username') == 'alex'
-
-
-def test_crates_io_user_mutation():
-    """crates.io user API"""
-    assert mutate_url('https://crates.io/users/alex') == [('https://crates.io/api/v1/users/alex', set())]
-
-
-def test_musicbrainz_editor():
-    """MusicBrainz editor"""
-    info = extract(parse('https://musicbrainz.org/user/reosarevok')[0])
-
-    assert info.get('username') == 'reosarevok'
-    assert info.get('created_at') == '2007-05-31 16:05 UTC'
-    assert 'Auto-editor' in info.get('role')
-    assert int(info.get('edit_count')) > 3000000
-
-
-@pytest.mark.rate_limited  # Cloudflare; maigret fetches it through curl_cffi
-def test_speedrun_user():
-    """Speedrun.com user"""
-    info = extract(parse('https://www.speedrun.com/users/3Tau')[0])
-
-    assert info.get('uid') == 'pj0rkpwj'
-    assert info.get('username') == '3Tau'
-    assert info.get('created_at') == '2019-04-06 03:03:57 UTC'
-    assert int(info.get('speedrun_runs_count')) >= 10
-
-
-def test_rubygems_profile():
-    """RubyGems profile"""
-    info = extract(parse('https://rubygems.org/profiles/tenderlove')[0])
-
-    assert info.get('uid') == '207'
-    assert info.get('username') == 'tenderlove'
-    assert int(info.get('rubygems_gems_count')) > 100
-
-
-# LinkedIn sends anonymous clients it distrusts a 999 instead of the page.
-@pytest.mark.rate_limited
-def test_linkedin_public_profile():
-    """LinkedIn public profile"""
-    info = extract(parse('https://www.linkedin.com/in/alex')[0])
-
-    assert info.get('username') == 'alex'
-    assert info.get('fullname') == 'Alex Vauthey'
-    assert info.get('country_code') == 'US'
-
-
-def test_issuu_publisher():
-    """Issuu publisher"""
-    info = extract(parse('https://issuu.com/alex')[0])
-
-    assert info.get('username') == 'alex'
-    assert info.get('fullname') == 'Yong Fan Xie'
-    assert info.get('created_at') == '2025'
-
-
-def test_issuu_publisher_rsc():
-    """Issuu publisher"""
-    # maigret asks for the React Server Components payload, not the HTML
-    info = extract(parse('https://issuu.com/alex', headers={'RSC': '1'})[0])
-
-    assert info.get('username') == 'alex'
-    assert info.get('fullname') == 'Yong Fan Xie'
