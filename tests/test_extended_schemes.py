@@ -493,6 +493,82 @@ FORGEJO_PROFILE = r"""<meta property="og:title" content="Simon">
 """
 
 
+# Gitea 1.21 and older: the profile card of three versions, cut from real pages with
+# the people replaced. None has the #profile-avatar-card that 'Gitea / Forgejo' keys on.
+GITEA_1_9_PROFILE = """<meta property="og:title" content="mira" />
+<meta property="og:type" content="profile" />
+<meta property="og:image" content="https://git.example.org/avatars/0c1d2e3f" />
+<div class="ui card">
+	<div class="content wrap">
+		<span class="username text center">mira</span>
+	</div>
+	<div class="extra content wrap">
+		<ul class="text black">
+			<li><i class="octicon octicon-clock"></i> Joined on Apr 09, 2021</li>
+			<li>
+				<i class="octicon octicon-person"></i>
+				<a href="/mira/followers">
+					12 Followers
+				</a>
+				-
+				<a href="/mira/following">
+					3 Following
+				</a>
+			</li>
+		</ul>
+	</div>
+</div>
+"""
+
+GITEA_1_13_PROFILE = """<meta property="og:title" content="mira" />
+<meta property="og:type" content="profile" />
+<meta property="og:image" content="https://git.example.org/user/avatar/mira/-1" />
+<div class="ui card">
+	<div class="content wrap">
+		<span class="username text center">mira</span>
+	</div>
+	<div class="extra content wrap">
+		<ul class="text black">
+			<li><svg viewBox="0 0 16 16" class="svg octicon-clock" width="16" height="16"></svg> Joined on Aug 12, 2024</li>
+		</ul>
+	</div>
+</div>
+<a class=' item' href="/mira?tab=following">
+	<svg viewBox="0 0 16 16" class="svg octicon-person" width="16" height="16"></svg>  Following
+	<div class="ui label">3</div>
+</a>
+<a class=' item' href="/mira?tab=followers">
+	<svg viewBox="0 0 16 16" class="svg octicon-person" width="16" height="16"></svg>  Followers
+	<div class="ui label">12</div>
+</a>
+"""
+
+GITEA_1_21_PROFILE = """<meta property="og:title" content="Mira Okafor">
+<meta property="og:type" content="profile">
+<meta property="og:image" content="https://git.example.org/avatars/0c1d2e3f">
+<div class="content gt-word-break profile-avatar-name">
+	<span class="header text center">Mira Okafor</span>
+	<span class="username text center">mira</span>
+	<div class="gt-mt-3">
+		<a class="muted" href="/mira?tab=followers"><svg class="gt-mr-2 svg octicon-person"></svg>12 Followers</a> · <a class="muted" href="/mira?tab=following">3 Following</a>
+	</div>
+</div>
+<div class="extra content gt-word-break">
+	<ul>
+			<li>
+				<svg viewBox="0 0 16 16" class="svg octicon-location" width="16" height="16"></svg>
+				<span class="gt-f1">Lagos, Nigeria</span>
+			</li>
+			<li>
+				<svg viewBox="0 0 16 16" class="svg octicon-link" width="16" height="16"></svg>
+				<a target="_blank" rel="noopener noreferrer me" href="https://mira.example.org/">https://mira.example.org/</a>
+			</li>
+		<li><svg viewBox="0 0 16 16" class="svg octicon-calendar" width="16" height="16"></svg> <span>Joined on <relative-time format="datetime" year="numeric" month="short" day="numeric" datetime="2024-08-04T17:44:26Z">2024-08-04</relative-time></span></li>
+	</ul>
+</div>
+"""
+
+
 def test_gitea_profile_page():
     """Gitea / Forgejo: the Gitea 1.2x profile layout."""
     info = extract(GITEA_PROFILE)
@@ -539,6 +615,149 @@ def test_gitea_profile_edge_cases():
     assert extract(org) == {}
 
 
+def test_gitea_legacy_profile_page():
+    """Gitea 1.21 and older: three generations of the profile card."""
+    info = extract(GITEA_1_9_PROFILE)
+    assert info == {
+        '_extractor': 'Gitea 1.21 and older',
+        'username': 'mira',
+        'image': 'https://git.example.org/avatars/0c1d2e3f',
+        'created_at': '2021-04-09',
+        'follower_count': '12',
+        'following_count': '3',
+    }
+
+    info = extract(GITEA_1_13_PROFILE)
+    assert info['_extractor'] == 'Gitea 1.21 and older'
+    assert info['created_at'] == '2024-08-12'
+    assert info['follower_count'] == '12'
+    assert info['following_count'] == '3'
+
+    info = extract(GITEA_1_21_PROFILE)
+    assert info['_extractor'] == 'Gitea 1.21 and older'
+    assert info['username'] == 'mira'
+    assert info['fullname'] == 'Mira Okafor'
+    assert info['created_at'] == '2024-08-04T17:44:26Z'
+    assert info['location'] == 'Lagos, Nigeria'
+    assert info['website'] == 'https://mira.example.org/'
+    assert info['follower_count'] == '12'
+
+
+def test_gitea_legacy_profile_edge_cases():
+    """Gitea 1.21 and older: an RFC 1123 date, a translated date, no profile, the current layout."""
+    # 1.19 writes the date attribute as RFC 1123, with the plus sign escaped
+    rfc = GITEA_1_21_PROFILE.replace('datetime="2024-08-04T17:44:26Z"', 'datetime="Tue, 03 Jun 2025 14:26:52 &#43;0300"')
+    assert extract(rfc)['created_at'] == '2025-06-03T14:26:52+03:00'
+
+    # a translated label with no attribute: the date is left out, the rest stays
+    german = GITEA_1_13_PROFILE.replace('Joined on Aug 12, 2024', 'Beigetreten am 12. Aug. 2024')
+    info = extract(german)
+    assert 'created_at' not in info
+    assert info['username'] == 'mira'
+
+    # the same chrome without the username span (a 404, an organisation) names nobody
+    assert extract(GITEA_1_13_PROFILE.replace('username text center', 'header text center')) == {}
+
+    # pages with #profile-avatar-card stay with the scheme they had
+    assert extract(GITEA_PROFILE)['_extractor'] == 'Gitea / Forgejo'
+    assert extract(FORGEJO_PROFILE)['_extractor'] == 'Gitea / Forgejo'
+
+
+MISSKEY_USER = {
+    'id': '9abcdefgh0', 'name': 'Mika Example', 'username': 'mika', 'host': None,
+    'avatarUrl': 'https://misskey.example/proxy/avatar.webp?url=x&avatar=1',
+    'isBot': False, 'isCat': True, 'isLocked': False, 'isSuspended': False,
+    'createdAt': '2023-04-05T06:07:08.090Z', 'updatedAt': '2026-01-02T03:04:05.060Z',
+    'bannerUrl': 'https://misskey.example/files/banner', 'description': 'Notes about tea',
+    'location': 'Sapporo', 'birthday': '1990-02-03', 'lang': 'ja-JP',
+    'fields': [
+        {'name': 'Site', 'value': 'https://mika.example'},
+        {'name': 'Pronouns', 'value': 'they/them'},
+    ],
+    'followersCount': 41, 'followingCount': 28, 'notesCount': 1576,
+}
+
+
+def test_misskey_api_json():
+    info = extract(json.dumps(MISSKEY_USER))
+
+    assert info == {
+        '_extractor': 'Misskey API',
+        'uid': '9abcdefgh0',
+        'username': 'mika',
+        'fullname': 'Mika Example',
+        'bio': 'Notes about tea',
+        'image': 'https://misskey.example/proxy/avatar.webp?url=x&avatar=1',
+        'image_bg': 'https://misskey.example/files/banner',
+        'location': 'Sapporo',
+        'birthday': '1990-02-03',
+        'links': "['https://mika.example']",
+        'is_bot': 'False',
+        'is_locked': 'False',
+        'is_suspended': 'False',
+        'follower_count': '41',
+        'following_count': '28',
+        'posts_count': '1576',
+        'created_at': '2023-04-05T06:07:08.090Z',
+        'updated_at': '2026-01-02T03:04:05.060Z',
+    }
+
+
+def test_misskey_api_empty_profile_and_errors():
+    bare = dict(MISSKEY_USER, name=None, description=None, bannerUrl=None, location=None, birthday=None, fields=[])
+    info = extract(json.dumps(bare))
+    assert info['username'] == 'mika'
+    for field in ('fullname', 'bio', 'image_bg', 'location', 'birthday', 'links'):
+        assert field not in info
+
+    # what the endpoint says about a user it does not have
+    assert extract('{"error":{"message":"No such user.","code":"NO_SUCH_USER","kind":"client"}}') == {}
+
+
+PEERTUBE_ACCOUNT = {
+    'url': 'https://tube.example/accounts/nell', 'name': 'nell', 'host': 'tube.example',
+    'avatars': [
+        {'width': 48, 'path': '/lazy-static/avatars/small.jpg', 'fileUrl': 'https://tube.example/lazy-static/avatars/small.jpg'},
+        {'width': 600, 'path': '/lazy-static/avatars/big.jpg', 'fileUrl': 'https://tube.example/lazy-static/avatars/big.jpg'},
+    ],
+    'id': 17, 'hostRedundancyAllowed': False, 'followingCount': 3, 'followersCount': 12,
+    'createdAt': '2022-03-04T05:06:07.080Z', 'displayName': 'Nell Example',
+    'description': 'Videos about bees', 'updatedAt': '2025-06-07T08:09:10.110Z', 'userId': 9,
+}
+
+
+def test_peertube_api_json():
+    info = extract(json.dumps(PEERTUBE_ACCOUNT))
+
+    assert info == {
+        '_extractor': 'PeerTube API',
+        'uid': '17',
+        'username': 'nell',
+        'fullname': 'Nell Example',
+        'bio': 'Videos about bees',
+        'image': 'https://tube.example/lazy-static/avatars/big.jpg',
+        'follower_count': '12',
+        'following_count': '3',
+        'created_at': '2022-03-04T05:06:07.080Z',
+        'updated_at': '2025-06-07T08:09:10.110Z',
+    }
+
+
+def test_peertube_api_avatar_shapes_and_errors():
+    # before 4.2: one 'avatar' object with a path only
+    old = dict(PEERTUBE_ACCOUNT, avatar={'path': '/lazy-static/avatars/old.png'})
+    del old['avatars']
+    assert extract(json.dumps(old))['image'] == 'https://tube.example/lazy-static/avatars/old.png'
+
+    bare = dict(PEERTUBE_ACCOUNT, avatars=[], description=None)
+    info = extract(json.dumps(bare))
+    assert info['username'] == 'nell'
+    assert 'image' not in info and 'bio' not in info
+
+    # what the endpoint says about an account it does not have
+    assert extract('{"type":"about:blank","title":"Not Found","detail":"Account not found","status":404}') == {}
+
+
 # DataLife Engine: userinfo templates as sites ship them, cut to the profile block with
 # the people replaced. dle_root and dle_login_hash come from the inline script the
 # engine puts on every page, the canonical link is what marks the page as a profile.
@@ -548,7 +767,10 @@ var dle_login_hash = '0123456789abcdef0123456789abcdef01234567';
 </script>
 <ul class="login-menu"><li><a href="/index.php?do=register">Регистрация</a></li><li><a href="/index.php?do=lostpassword">Забыли пароль?</a></li></ul>
 """
+
+
 DLE_USER_PAGE = '<link rel="canonical" href="https://dle.example.org/user/tavi/">\n' + DLE_CHROME
+
 
 DLE_STOCK_PROFILE = DLE_USER_PAGE + """<div class="userinfo">
 <img src="//dle.example.org/uploads/fotos/foto_17.jpg" alt="">
@@ -565,6 +787,7 @@ DLE_STOCK_PROFILE = DLE_USER_PAGE + """<div class="userinfo">
 </div>
 """
 
+
 DLE_BARE_LABELS_PROFILE = DLE_USER_PAGE + """<div class="usp">
 <div class="usp__name"><h1>Пользователь tavi</h1></div>
 <ul class="usp__list">
@@ -578,6 +801,7 @@ DLE_BARE_LABELS_PROFILE = DLE_USER_PAGE + """<div class="usp">
 </div>
 """
 
+
 DLE_ENGLISH_PROFILE = DLE_USER_PAGE + """<table class="userinfo">
 <tr><td>User: </td><td><b>tavi</b></td></tr>
 <tr><td>Full Name: </td><td></td></tr>
@@ -586,6 +810,7 @@ DLE_ENGLISH_PROFILE = DLE_USER_PAGE + """<table class="userinfo">
 <tr><td>Group:</td><td>Editors</td></tr>
 </table>
 """
+
 
 # an article: under each comment the template prints its author's registration date
 DLE_ARTICLE_WITH_COMMENTS = '<link rel="canonical" href="https://dle.example.org/soft/82-disk-tool.html">\n' + DLE_CHROME + """
