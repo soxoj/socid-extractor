@@ -7650,6 +7650,34 @@ schemes = {
             'to': '{base}/api/v3/user?username={username}',
         }],
     },
+    'Misskey API': {
+        # POST /api/users/show; forks (Sharkey, Firefish, CherryPick) answer with the same keys
+        'flags': ['"notesCount"', '"isCat"', '"avatarUrl"'],
+        'regex': r'^\s*(\{[\s\S]+\})\s*$',
+        'extract_json': True,
+        'fields': {
+            'uid': lambda x: x.get('id'),
+            'username': lambda x: x.get('username'),
+            'fullname': lambda x: x.get('name') or None,
+            'bio': lambda x: x.get('description') or None,
+            'image': lambda x: x.get('avatarUrl'),
+            'image_bg': lambda x: x.get('bannerUrl'),
+            'location': lambda x: x.get('location') or None,
+            'birthday': lambda x: x.get('birthday'),
+            'links': lambda x: [
+                f['value'] for f in x.get('fields') or []
+                if isinstance(f, dict) and str(f.get('value', '')).startswith(('http://', 'https://'))
+            ] or None,
+            'is_bot': lambda x: x.get('isBot'),
+            'is_locked': lambda x: x.get('isLocked'),
+            'is_suspended': lambda x: x.get('isSuspended'),
+            'follower_count': lambda x: x.get('followersCount'),
+            'following_count': lambda x: x.get('followingCount'),
+            'posts_count': lambda x: x.get('notesCount'),
+            'created_at': lambda x: x.get('createdAt'),
+            'updated_at': lambda x: x.get('updatedAt'),
+        },
+    },
     'NodeBB API': {
         'flags': ['"userslug"', '"joindate"', '"postcount"', '"icon:bgColor"', '"email:confirmed"'],
         'regex': r'^\s*(\{[\s\S]+\})\s*$',

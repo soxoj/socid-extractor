@@ -4,6 +4,7 @@
 
 * New schemes for Dutch sites: Partyflock, YouNow (broadcast info API), Newsifier (AjaxShowtime, F1Maximaal, InDeLeiderstrui, Dartsnieuws) and the Pepper deal sites (Pepper NL, mydealz, hotukdeals, dealabs, Chollometro, Promodescuentos, Pepper PL, Preisjaeger, Pepperdeals).
 * Gitea 1.21 and older: a second scheme for instances whose profile page predates the avatar card the `Gitea / Forgejo` scheme looks for (username, fullname, image, registration, location, website, follower and following counts). 61 of the 558 Gitea instances that answered from maigret's database run such a version.
+* Add extraction for the Misskey `users/show` API and the forks that answer like it (uid, username, fullname, bio, image, banner, location, birthday, links, registration, last update, follower, following and note counts). 369 of the 394 instances in maigret's database answered with a profile.
 * XenForo: the username no longer carries the member title ("New member") or a badge such as a verified tick on themes that put them next to or inside the name.
 * More schemes for Dutch sites: Pixelfed profiles (fotofed.nl, echobeach.nl and any other instance), Escapetalk, FR-Fans and Bierista.
 * phpBB profile pages give the member id and join date on boards that hide search from guests, read from the page's canonical link.

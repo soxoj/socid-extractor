@@ -661,3 +661,54 @@ def test_gitea_legacy_profile_edge_cases():
     # pages with #profile-avatar-card stay with the scheme they had
     assert extract(GITEA_PROFILE)['_extractor'] == 'Gitea / Forgejo'
     assert extract(FORGEJO_PROFILE)['_extractor'] == 'Gitea / Forgejo'
+
+
+MISSKEY_USER = {
+    'id': '9abcdefgh0', 'name': 'Mika Example', 'username': 'mika', 'host': None,
+    'avatarUrl': 'https://misskey.example/proxy/avatar.webp?url=x&avatar=1',
+    'isBot': False, 'isCat': True, 'isLocked': False, 'isSuspended': False,
+    'createdAt': '2023-04-05T06:07:08.090Z', 'updatedAt': '2026-01-02T03:04:05.060Z',
+    'bannerUrl': 'https://misskey.example/files/banner', 'description': 'Notes about tea',
+    'location': 'Sapporo', 'birthday': '1990-02-03', 'lang': 'ja-JP',
+    'fields': [
+        {'name': 'Site', 'value': 'https://mika.example'},
+        {'name': 'Pronouns', 'value': 'they/them'},
+    ],
+    'followersCount': 41, 'followingCount': 28, 'notesCount': 1576,
+}
+
+
+def test_misskey_api_json():
+    info = extract(json.dumps(MISSKEY_USER))
+
+    assert info == {
+        '_extractor': 'Misskey API',
+        'uid': '9abcdefgh0',
+        'username': 'mika',
+        'fullname': 'Mika Example',
+        'bio': 'Notes about tea',
+        'image': 'https://misskey.example/proxy/avatar.webp?url=x&avatar=1',
+        'image_bg': 'https://misskey.example/files/banner',
+        'location': 'Sapporo',
+        'birthday': '1990-02-03',
+        'links': "['https://mika.example']",
+        'is_bot': 'False',
+        'is_locked': 'False',
+        'is_suspended': 'False',
+        'follower_count': '41',
+        'following_count': '28',
+        'posts_count': '1576',
+        'created_at': '2023-04-05T06:07:08.090Z',
+        'updated_at': '2026-01-02T03:04:05.060Z',
+    }
+
+
+def test_misskey_api_empty_profile_and_errors():
+    bare = dict(MISSKEY_USER, name=None, description=None, bannerUrl=None, location=None, birthday=None, fields=[])
+    info = extract(json.dumps(bare))
+    assert info['username'] == 'mika'
+    for field in ('fullname', 'bio', 'image_bg', 'location', 'birthday', 'links'):
+        assert field not in info
+
+    # what the endpoint says about a user it does not have
+    assert extract('{"error":{"message":"No such user.","code":"NO_SUCH_USER","kind":"client"}}') == {}
