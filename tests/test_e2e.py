@@ -3146,3 +3146,14 @@ def test_peertube_api():
     assert info.get('username') == 'framasoft'
     assert info.get('created_at', '').startswith('20')
     assert info.get('follower_count', '').isdigit()
+
+
+def test_datalife_engine():
+    """DataLife Engine"""
+    # every DLE site has its own userinfo template; this one keeps the stock labels
+    info = extract(parse('https://superkarate.ru/index.php?subaction=userinfo&user=admin')[0])
+
+    assert info.get('_extractor') == 'DataLife Engine'
+    assert info.get('username') == 'admin'
+    assert info.get('created_at') == '2004-01-19T23:05'
+    assert info.get('role')

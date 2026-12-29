@@ -379,5 +379,6 @@
 374 | Indie Hackers | [indie_hackers](https://github.com/soxoj/socid-extractor/search?q=test_indie_hackers) | Cloudflare refuses the requests client (403); maigret gets the page |
 375 | hearthis.at | [hearthis_at](https://github.com/soxoj/socid-extractor/search?q=test_hearthis_at) |  |
 376 | PeerTube API | [peertube_api](https://github.com/soxoj/socid-extractor/search?q=test_peertube_api) |  |
+377 | DataLife Engine | [datalife_engine](https://github.com/soxoj/socid-extractor/search?q=test_datalife_engine) |  |
 
-The table has been updated at 2026-12-29 11:45:53.992632 UTC
+The table has been updated at 2026-12-29 11:52:13.893044 UTC

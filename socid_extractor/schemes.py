@@ -2,7 +2,7 @@ from dateutil.parser import parse as parse_datetime_str
 import html
 import json
 import itertools
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, unquote, urljoin, urlparse
 
 from .utils import *
 
@@ -2468,6 +2468,141 @@ def _peertube_avatar(x):
     if pic.get('fileUrl'):
         return pic['fileUrl']
     return f"https://{x['host']}{pic['path']}" if pic.get('path') and x.get('host') else None
+
+
+_DLE_MONTHS = {
+    'янв': 1, 'фев': 2, 'мар': 3, 'апр': 4, 'мая': 5, 'май': 5, 'июн': 6,
+    'июл': 7, 'авг': 8, 'сен': 9, 'окт': 10, 'ноя': 11, 'дек': 12,
+    'січ': 1, 'лют': 2, 'бер': 3, 'кві': 4, 'тра': 5, 'чер': 6,
+    'лип': 7, 'сер': 8, 'вер': 9, 'жов': 10, 'лис': 11, 'гру': 12,
+    'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6,
+    'jul': 7, 'aug': 8, 'sep': 9, 'oct': 10, 'nov': 11, 'dec': 12,
+}
+
+
+# the labels of the stock userinfo template: Russian, Ukrainian, the English pack
+_DLE_LABELS = {
+    'username': r'Пользователь|Користувач|User',
+    'fullname': r'Полное имя|Имя|Full name',
+    'role': r'Группа|Група|Group',
+    'location': r'Место жительства|Откуда|Місце проживання|Location|Residence',
+    'created_at': (r'Дата регистрации|Регистрация|Зарегистрирован|Реєстрація'
+                   r'|Registration date|Date of registration|Register date|Registration|Registered'),
+    'latest_activity_at': (r'Последнее посещение|Последняя активность|Последний визит|Последний вход'
+                           r'|Заходил\(а\)|Заходив\(ла\)|Last visit|Last date'),
+    'posts_count': r'Количество публикаций|Кол-во публикаций|Публикаций|Number of publications',
+    'comments_count': (r'Количество комментариев|Кол-во комментариев|Всего комментариев|Комментариев'
+                       r'|Number of comments'),
+}
+
+
+# what stands where a value would be when the field is empty: a placeholder, the label
+# that comes next (any above, or one of a form beside the profile), the first menu link
+_DLE_NOT_A_VALUE = {
+    'неизвестно', 'не указано', 'не указан', 'unknown', 'not specified', '-', '—',
+    'о себе', 'немного о себе', 'номер icq', 'статус', 'подпись', 'рейтинг',
+    'логин', 'пароль', 'login', 'password', 'e-mail', 'главная', 'home',
+} | {label.replace('\\', '').lower() for labels in _DLE_LABELS.values() for label in labels.split('|')}
+
+
+# how far from the registration date, in characters of page text, a profile field can be
+_DLE_BLOCK = 1500
+
+
+def _dle_date(text):
+    """'29 ноября 2021, 19:30' -> '2021-11-29T19:30'. None for anything without a
+    day, a month name and a year: DLE also prints "Сегодня, 12:10" and "2 часа назад"."""
+    match = re.search(r'(\d{1,2})\s+([^\W\d]{3})[^\W\d]*\.?\s+(\d{4})(?:\D{1,4}(\d{1,2}):(\d{2}))?', text or '')
+    month = _DLE_MONTHS.get(match.group(2).lower()) if match else None
+    if not month:
+        return None
+    date = '%s-%02d-%02d' % (match.group(3), month, int(match.group(1)))
+    return date + ('T%02d:%s' % (int(match.group(4)), match.group(5)) if match.group(4) else '')
+
+
+def _dle_labelled(text, labels, read, colon=False):
+    """The first value after one of `labels` that `read` accepts, as (read value, position).
+
+    A label is a whole element: "Label: value", "Label:|value" or, when the template
+    writes no colons, "|Label|value|". Once the label is found with a colon, the bare
+    form is not tried: the same word without one is a menu link or a tab.
+    """
+    forms = [r'\s*:+\s*\|?'] if colon else [r'\s*:+\s*\|?', r'\s*\|']
+    for gap in forms:
+        matches = list(re.finditer(r'\|\s*(?:' + labels + r')' + gap + r'\s*([^|]*?)\s*(?=\||$)', text, re.I))
+        for match in matches:
+            value = match.group(1)
+            # an empty field is followed straight by the next label, "Label:" or "Label: value"
+            if (not value or value[0] == '\0' or value.lower() in _DLE_NOT_A_VALUE
+                    or re.search(r':(?!\d\d\b)', value)):
+                continue
+            if read(value):
+                return read(value), match.start()
+        if matches:
+            break
+    return None, None
+
+
+def _dle_profile(page, request_url=None):
+    """Read a DataLife Engine user page, /user/<name>/ or ?subaction=userinfo&user=<name>.
+
+    Every site ships its own userinfo template, so no class or id is shared. What
+    the templates keep are the labels of the stock ones: "Регистрация:", "Заходил(а):",
+    "Группа:", "Полное имя:" and so on, each followed by its value in the same or the
+    next element. The page is flattened to text with the tags as separators and each
+    value is read after its label.
+
+    The same labels stand under every comment of an article, so first the page has
+    to be a profile: asked for by a user URL, or pointing at one in its canonical
+    link, og:url or the profile's RSS link. Then it needs a registration date with a
+    year after its label; the login box on every DLE page has a "Регистрация" link,
+    but no date. The other fields are looked for only around that date, not in the
+    menu or a sidebar, and the avatar is the /uploads/fotos/ image nearest to it:
+    comment widgets show other people's.
+
+    Counts are read only after a label with a colon: templates that drop it put the
+    number before the label as often as after.
+    """
+    user_url = r'/user/[^/"?]+/?(?:["?]|$)|[?&]subaction=userinfo\b'
+    pointers = re.findall(r'<link\b[^>]*rel="canonical"[^>]*>|<meta\b[^>]*property="og:url"[^>]*>', page)
+    rss_name = _search_group(r'/user/([^/"\'?]+)/rss\.xml', page)
+    if not (rss_name or re.search(user_url, request_url or '') or any(re.search(user_url, tag) for tag in pointers)):
+        return '{}'
+
+    body = re.sub(r'<(script|style)\b[\s\S]*?</\1>', '', page)
+    # avatars survive the flattening as "\0<src>" so that their place in the text is known
+    body = re.sub(r'<img\b[^>]*\ssrc="([^"]*/uploads/fotos/[^"]+)"[^>]*>', '|\0\\1|', body)
+    text = '|' + re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', '|', body)))
+    text = re.sub(r'(?:\| *)+', '|', text)
+
+    created_at, at = _dle_labelled(text, _DLE_LABELS['created_at'], _dle_date)
+    if not created_at:
+        return '{}'
+    start = max(0, at - _DLE_BLOCK)
+    block = text[start:at + _DLE_BLOCK]
+
+    def field(name, read=lambda value: value, colon=False):
+        return _dle_labelled(block, _DLE_LABELS[name], read, colon)[0]
+
+    def number(name):
+        return field(name, lambda value: re.sub(r'\D', '', _search_group(r'^(\d[\d\s]*)', value) or ''), colon=True)
+
+    avatars = [(abs(match.start() - (at - start)), match.group(1)) for match in re.finditer(r'\0([^|]+)', block)]
+    image = min(avatars)[1].strip() if avatars else None
+    if image and not re.match(r'(?:https?:)?//', image):
+        image = urljoin(request_url, image) if request_url else None
+
+    return json.dumps({
+        'username': unquote(rss_name) if rss_name else field('username', colon=True),
+        'fullname': field('fullname'),
+        'image': image,
+        'role': field('role'),
+        'location': field('location'),
+        'created_at': created_at,
+        'latest_activity_at': field('latest_activity_at', _dle_date),
+        'posts_count': number('posts_count'),
+        'comments_count': number('comments_count'),
+    })
 
 
 schemes = {
@@ -8958,6 +9093,26 @@ schemes = {
             'following_count': lambda x: x.get('followingCount'),
             'created_at': lambda x: x.get('createdAt'),
             'updated_at': lambda x: x.get('updatedAt'),
+        },
+    },
+    'DataLife Engine': {
+        # dle_root and dle_login_hash are set by the engine's own inline script on
+        # every page; whether the page is a profile is decided in the transform
+        'flags': ['dle_root', 'dle_login_hash'],
+        'regex': r'^([\s\S]+)$',
+        'extract_json': True,
+        'transforms': [_dle_profile],
+        'transform_needs_url': True,
+        'fields': {
+            'username': lambda x: x.get('username'),
+            'fullname': lambda x: x.get('fullname'),
+            'image': lambda x: x.get('image'),
+            'role': lambda x: x.get('role'),
+            'location': lambda x: x.get('location'),
+            'created_at': lambda x: x.get('created_at'),
+            'latest_activity_at': lambda x: x.get('latest_activity_at'),
+            'posts_count': lambda x: x.get('posts_count'),
+            'comments_count': lambda x: x.get('comments_count'),
         },
     },
 }

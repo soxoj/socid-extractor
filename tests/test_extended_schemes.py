@@ -756,3 +756,157 @@ def test_peertube_api_avatar_shapes_and_errors():
 
     # what the endpoint says about an account it does not have
     assert extract('{"type":"about:blank","title":"Not Found","detail":"Account not found","status":404}') == {}
+
+
+# DataLife Engine: userinfo templates as sites ship them, cut to the profile block with
+# the people replaced. dle_root and dle_login_hash come from the inline script the
+# engine puts on every page, the canonical link is what marks the page as a profile.
+DLE_CHROME = """<script>
+var dle_root       = '/';
+var dle_login_hash = '0123456789abcdef0123456789abcdef01234567';
+</script>
+<ul class="login-menu"><li><a href="/index.php?do=register">Регистрация</a></li><li><a href="/index.php?do=lostpassword">Забыли пароль?</a></li></ul>
+"""
+
+
+DLE_USER_PAGE = '<link rel="canonical" href="https://dle.example.org/user/tavi/">\n' + DLE_CHROME
+
+
+DLE_STOCK_PROFILE = DLE_USER_PAGE + """<div class="userinfo">
+<img src="//dle.example.org/uploads/fotos/foto_17.jpg" alt="">
+<h1>Пользователь: tavi</h1>
+<ul>
+<li><span class="grey">Полное имя:</span> <b>Тави Орлов</b></li>
+<li><span class="grey">Группа:</span> <span style="color:red">Журналисты</span></li>
+<li><span class="grey">Место жительства:</span> Сызрань</li>
+<li><span class="grey">Количество публикаций:</span> 1 204 [<a href="/user/tavi/news/">Просмотреть все публикации</a>, <a href="/user/tavi/rss.xml">RSS</a>]</li>
+<li><span class="grey">Количество комментариев:</span> 37 [<a href="/index.php?do=lastcomments&amp;userid=17">Последние комментарии</a>]</li>
+<li><span class="grey">Дата регистрации:</span> 29 ноября 2021, 19:30</li>
+<li><span class="grey">Последнее посещение:</span> Сегодня, 12:10</li>
+</ul>
+</div>
+"""
+
+
+DLE_BARE_LABELS_PROFILE = DLE_USER_PAGE + """<div class="usp">
+<div class="usp__name"><h1>Пользователь tavi</h1></div>
+<ul class="usp__list">
+<li><div>Имя</div><div>Неизвестно</div></li>
+<li><div>Место жительства</div><div>Неизвестно</div></li>
+<li><div>Зарегистрирован</div><div>16 февраля 2018 09:49</div></li>
+<li><div>Последняя активность</div><div>15 декабря 2026 14:27</div></li>
+<li><div>Группа</div><div>Посетители</div></li>
+<li><div>Кол-во публикаций</div><div>723 [ <a href="/user/tavi/news/">Просмотреть все публикации</a> ]</div></li>
+</ul>
+</div>
+"""
+
+
+DLE_ENGLISH_PROFILE = DLE_USER_PAGE + """<table class="userinfo">
+<tr><td>User: </td><td><b>tavi</b></td></tr>
+<tr><td>Full Name: </td><td></td></tr>
+<tr><td>Registration Date: </td><td>26 April 2016 05:49</td></tr>
+<tr><td>Last Date: </td><td>3 November 2026 04:08</td></tr>
+<tr><td>Group:</td><td>Editors</td></tr>
+</table>
+"""
+
+
+# an article: under each comment the template prints its author's registration date
+DLE_ARTICLE_WITH_COMMENTS = '<link rel="canonical" href="https://dle.example.org/soft/82-disk-tool.html">\n' + DLE_CHROME + """
+<h1>Disk Tool 9.1</h1>
+<div class="comment">
+<img src="//dle.example.org/uploads/fotos/foto_301.jpg" alt="">
+<a href="https://dle.example.org/user/rehan/">rehan</a>
+<ul><li>Группа: Посетители</li><li>Зарегистрирован: 14 апреля 2013, 21:28</li></ul>
+<div class="text">Спасибо, работает.</div>
+</div>
+"""
+
+
+def test_dle_profile_page():
+    """DataLife Engine: the stock template, one with bare labels, the English pack."""
+    assert extract(DLE_STOCK_PROFILE) == {
+        '_extractor': 'DataLife Engine',
+        'username': 'tavi',
+        'fullname': 'Тави Орлов',
+        'image': '//dle.example.org/uploads/fotos/foto_17.jpg',
+        'role': 'Журналисты',
+        'location': 'Сызрань',
+        'created_at': '2021-11-29T19:30',
+        'posts_count': '1204',
+        'comments_count': '37',
+    }
+
+    # labels without a colon and placeholders in the empty fields. Neither the count
+    # nor the username is read: no colon after the one, no RSS link for the other
+    assert extract(DLE_BARE_LABELS_PROFILE) == {
+        '_extractor': 'DataLife Engine',
+        'role': 'Посетители',
+        'created_at': '2018-02-16T09:49',
+        'latest_activity_at': '2026-12-15T14:27',
+    }
+
+    assert extract(DLE_ENGLISH_PROFILE) == {
+        '_extractor': 'DataLife Engine',
+        'username': 'tavi',
+        'role': 'Editors',
+        'created_at': '2016-04-26T05:49',
+        'latest_activity_at': '2026-11-03T04:08',
+    }
+
+
+def test_dle_not_a_profile():
+    """DataLife Engine: pages of a DLE site that are not a user page."""
+    # an article with comments has the labels and the dates, of the commenters
+    assert extract(DLE_ARTICLE_WITH_COMMENTS) == {}
+    assert extract(DLE_ARTICLE_WITH_COMMENTS, request_url='https://dle.example.org/soft/82-disk-tool.html') == {}
+
+    # any other page of the site has the same chrome, with its "Регистрация" link
+    assert extract(DLE_CHROME + '<h1>Новости</h1><p>Регистрация: открыта до 1 марта</p>') == {}
+
+    # a date without a year ("Сегодня, 12:10") does not make a profile
+    assert extract(DLE_ENGLISH_PROFILE.replace('26 April 2016 05:49', 'Today, 05:49')) == {}
+
+    # a template with no canonical link is a profile when it was asked for as one
+    bare = DLE_ENGLISH_PROFILE.replace(DLE_USER_PAGE, DLE_CHROME)
+    assert extract(bare) == {}
+    assert extract(bare, request_url='https://dle.example.org/index.php?subaction=userinfo&user=tavi')['username'] == 'tavi'
+    assert extract(bare, request_url='https://dle.example.org/user/tavi/')['username'] == 'tavi'
+
+
+def test_dle_profile_values_of_someone_else():
+    """DataLife Engine: a label word in the menu, a neighbour's avatar, the next label as a value."""
+    # "Имя" is also a menu link, with another link after it; the field itself is empty
+    menu = '<ul class="menu"><li><a href="/names/">Имя</a></li><li><a href="/emblems/">Эмблемы</a></li></ul>'
+    info = extract(DLE_STOCK_PROFILE.replace('<div class="userinfo">', menu + '<div class="userinfo">')
+                   .replace('<b>Тави Орлов</b>', ''))
+    assert 'fullname' not in info
+    assert info['role'] == 'Журналисты'
+
+    # the comments widget shows other people's avatars with a full address, the profile
+    # its own with a relative one: that is the one read, and only when the host is known
+    widget = '<div class="lastcomments"><img src="//cdn.example.net/uploads/fotos/foto_25761.jpg"> rehan: спасибо</div>'
+    relative = (widget + DLE_STOCK_PROFILE + '<p>' + 'Свежие комментарии на сайте. ' * 80 + '</p>' + widget).replace(
+        '<img src="//dle.example.org/uploads/fotos/foto_17.jpg" alt="">', '<img src="/uploads/fotos/17.jpg" alt="">')
+    assert 'image' not in extract(relative)
+    assert extract(relative, request_url='https://dle.example.org/user/tavi/')['image'] == 'https://dle.example.org/uploads/fotos/17.jpg'
+
+    # empty fields in a template without colons: the next label is not a value
+    empty = DLE_BARE_LABELS_PROFILE.replace('<div>Неизвестно</div>', '').replace('<div>Посетители</div>', '')
+    assert extract(empty) == {
+        '_extractor': 'DataLife Engine',
+        'created_at': '2018-02-16T09:49',
+        'latest_activity_at': '2026-12-15T14:27',
+    }
+
+    # nor is the next label of the login form beside the profile
+    login = '<form>Имя: <input name="login_name"> Пароль: <input name="login_password" type="password"></form>'
+    info = extract(DLE_ENGLISH_PROFILE.replace('<table class="userinfo">', login + '<table class="userinfo">'))
+    assert 'fullname' not in info
+
+
+def test_dle_profile_dates():
+    """DataLife Engine: a Ukrainian date."""
+    ukrainian = DLE_STOCK_PROFILE.replace('Дата регистрации:</span> 29 ноября 2021, 19:30', 'Реєстрація:</span> 12 квітня 2024 19:37')
+    assert extract(ukrainian)['created_at'] == '2024-04-12T19:37'
