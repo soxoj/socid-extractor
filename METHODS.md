@@ -311,5 +311,6 @@
 306 | Escapetalk profile | [escapetalk_profile](https://github.com/soxoj/socid-extractor/search?q=test_escapetalk_profile) | requests from GitHub Actions CI servers are blocked, anti-bot / captcha / rate limiting from the site |
 307 | FR-Fans profile | [frfans_profile](https://github.com/soxoj/socid-extractor/search?q=test_frfans_profile) |  |
 308 | Bierista profile | [bierista_profile](https://github.com/soxoj/socid-extractor/search?q=test_bierista_profile) |  |
+309 | Vinted member search | [vinted_member_search](https://github.com/soxoj/socid-extractor/search?q=test_vinted_member_search) | requests from GitHub Actions CI servers are blocked |
 
-The table has been updated at 2026-12-29 11:18:36.966747 UTC
+The table has been updated at 2026-12-29 11:24:28.713814 UTC
