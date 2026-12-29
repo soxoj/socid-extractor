@@ -4956,7 +4956,7 @@ schemes = {
     },
     'Paragraph API': {
         'url_hints': ('paragraph.com', 'paragraph.xyz'),
-        'flags': ['"reputation":', '"lowercase_url":', '"needToSetup":'],
+        'flags': ['"userId":', '"lowercase_url":', '"displayName":'],
         'regex': r'^(\{[\s\S]+\})$',
         'extract_json': True,
         'fields': {
@@ -7671,6 +7671,9 @@ schemes = {
     },
     'OpenStreetMap user': {
         'url_hints': ('openstreetmap.org/user/',),
+        # 429 for a browser User-Agent sent by a non-browser client
+        'request_hosts': ('openstreetmap.org',),
+        'request_headers': {'User-Agent': BOT_USER_AGENT},
         'flags': ['<body class="users users-show"', 'class="content-heading', 'heatmap'],
         'regex': r'^([\s\S]+)$',
         'extract_json': True,
