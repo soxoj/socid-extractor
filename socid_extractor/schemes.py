@@ -4776,7 +4776,7 @@ schemes = {
     },
     'Paragraph API': {
         'url_hints': ('paragraph.com', 'paragraph.xyz'),
-        'flags': ['"reputation":', '"lowercase_url":', '"needToSetup":'],
+        'flags': ['"userId":', '"lowercase_url":', '"displayName":'],
         'regex': r'^(\{[\s\S]+\})$',
         'extract_json': True,
         'fields': {

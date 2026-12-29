@@ -304,4 +304,4 @@
 299 | LinkedIn public profile | [linkedin_public_profile](https://github.com/soxoj/socid-extractor/search?q=test_linkedin_public_profile) | anti-bot / captcha / rate limiting from the site |
 300 | Issuu publisher | [issuu_publisher](https://github.com/soxoj/socid-extractor/search?q=test_issuu_publisher), [issuu_publisher_rsc](https://github.com/soxoj/socid-extractor/search?q=test_issuu_publisher_rsc) |  |
 
-The table has been updated at 2026-12-23 13:05:44.427000 UTC
+The table has been updated at 2026-12-24 07:18:23.402070 UTC
