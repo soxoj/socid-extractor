@@ -307,5 +307,9 @@
 302 | RubyGems profile | [rubygems_profile](https://github.com/soxoj/socid-extractor/search?q=test_rubygems_profile) |  |
 303 | LinkedIn public profile | [linkedin_public_profile](https://github.com/soxoj/socid-extractor/search?q=test_linkedin_public_profile) | anti-bot / captcha / rate limiting from the site |
 304 | Issuu publisher | [issuu_publisher](https://github.com/soxoj/socid-extractor/search?q=test_issuu_publisher), [issuu_publisher_rsc](https://github.com/soxoj/socid-extractor/search?q=test_issuu_publisher_rsc) |  |
+305 | Pixelfed profile | [pixelfed_profile](https://github.com/soxoj/socid-extractor/search?q=test_pixelfed_profile) |  |
+306 | Escapetalk profile | [escapetalk_profile](https://github.com/soxoj/socid-extractor/search?q=test_escapetalk_profile) | requests from GitHub Actions CI servers are blocked, anti-bot / captcha / rate limiting from the site |
+307 | FR-Fans profile | [frfans_profile](https://github.com/soxoj/socid-extractor/search?q=test_frfans_profile) |  |
+308 | Bierista profile | [bierista_profile](https://github.com/soxoj/socid-extractor/search?q=test_bierista_profile) |  |
 
-The table has been updated at 2026-12-29 11:10:00.416859 UTC
+The table has been updated at 2026-12-29 11:18:36.966747 UTC

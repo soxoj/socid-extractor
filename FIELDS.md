@@ -153,6 +153,8 @@ rubygems_gems_count        # RubyGems, gems the account owns
 rubygems_downloads_count   # RubyGems, total downloads of those gems
 speedrun_runs_count        # Speedrun.com, runs submitted
 strava_subscription        # Strava, the plan behind the profile badge ("Free", "Subscriber")
+escapetalk_rooms_count # Escapetalk, escape rooms the member has played
+bierista_coins        # Bierista, the site's points for reviews and activity
 
 # Wrong -- should use standard names:
 xvideos_user_id       # -> uid
