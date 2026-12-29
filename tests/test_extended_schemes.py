@@ -493,6 +493,82 @@ FORGEJO_PROFILE = r"""<meta property="og:title" content="Simon">
 """
 
 
+# Gitea 1.21 and older: the profile card of three versions, cut from real pages with
+# the people replaced. None has the #profile-avatar-card that 'Gitea / Forgejo' keys on.
+GITEA_1_9_PROFILE = """<meta property="og:title" content="mira" />
+<meta property="og:type" content="profile" />
+<meta property="og:image" content="https://git.example.org/avatars/0c1d2e3f" />
+<div class="ui card">
+	<div class="content wrap">
+		<span class="username text center">mira</span>
+	</div>
+	<div class="extra content wrap">
+		<ul class="text black">
+			<li><i class="octicon octicon-clock"></i> Joined on Apr 09, 2021</li>
+			<li>
+				<i class="octicon octicon-person"></i>
+				<a href="/mira/followers">
+					12 Followers
+				</a>
+				-
+				<a href="/mira/following">
+					3 Following
+				</a>
+			</li>
+		</ul>
+	</div>
+</div>
+"""
+
+GITEA_1_13_PROFILE = """<meta property="og:title" content="mira" />
+<meta property="og:type" content="profile" />
+<meta property="og:image" content="https://git.example.org/user/avatar/mira/-1" />
+<div class="ui card">
+	<div class="content wrap">
+		<span class="username text center">mira</span>
+	</div>
+	<div class="extra content wrap">
+		<ul class="text black">
+			<li><svg viewBox="0 0 16 16" class="svg octicon-clock" width="16" height="16"></svg> Joined on Aug 12, 2024</li>
+		</ul>
+	</div>
+</div>
+<a class=' item' href="/mira?tab=following">
+	<svg viewBox="0 0 16 16" class="svg octicon-person" width="16" height="16"></svg>  Following
+	<div class="ui label">3</div>
+</a>
+<a class=' item' href="/mira?tab=followers">
+	<svg viewBox="0 0 16 16" class="svg octicon-person" width="16" height="16"></svg>  Followers
+	<div class="ui label">12</div>
+</a>
+"""
+
+GITEA_1_21_PROFILE = """<meta property="og:title" content="Mira Okafor">
+<meta property="og:type" content="profile">
+<meta property="og:image" content="https://git.example.org/avatars/0c1d2e3f">
+<div class="content gt-word-break profile-avatar-name">
+	<span class="header text center">Mira Okafor</span>
+	<span class="username text center">mira</span>
+	<div class="gt-mt-3">
+		<a class="muted" href="/mira?tab=followers"><svg class="gt-mr-2 svg octicon-person"></svg>12 Followers</a> · <a class="muted" href="/mira?tab=following">3 Following</a>
+	</div>
+</div>
+<div class="extra content gt-word-break">
+	<ul>
+			<li>
+				<svg viewBox="0 0 16 16" class="svg octicon-location" width="16" height="16"></svg>
+				<span class="gt-f1">Lagos, Nigeria</span>
+			</li>
+			<li>
+				<svg viewBox="0 0 16 16" class="svg octicon-link" width="16" height="16"></svg>
+				<a target="_blank" rel="noopener noreferrer me" href="https://mira.example.org/">https://mira.example.org/</a>
+			</li>
+		<li><svg viewBox="0 0 16 16" class="svg octicon-calendar" width="16" height="16"></svg> <span>Joined on <relative-time format="datetime" year="numeric" month="short" day="numeric" datetime="2024-08-04T17:44:26Z">2024-08-04</relative-time></span></li>
+	</ul>
+</div>
+"""
+
+
 def test_gitea_profile_page():
     """Gitea / Forgejo: the Gitea 1.2x profile layout."""
     info = extract(GITEA_PROFILE)
@@ -537,3 +613,51 @@ def test_gitea_profile_edge_cases():
     # the same chrome without a followers link (an organisation page) names nobody
     org = GITEA_PROFILE.replace('<a href="/lunny?tab=followers">', '<a href="/lunny?tab=members">')
     assert extract(org) == {}
+
+
+def test_gitea_legacy_profile_page():
+    """Gitea 1.21 and older: three generations of the profile card."""
+    info = extract(GITEA_1_9_PROFILE)
+    assert info == {
+        '_extractor': 'Gitea 1.21 and older',
+        'username': 'mira',
+        'image': 'https://git.example.org/avatars/0c1d2e3f',
+        'created_at': '2021-04-09',
+        'follower_count': '12',
+        'following_count': '3',
+    }
+
+    info = extract(GITEA_1_13_PROFILE)
+    assert info['_extractor'] == 'Gitea 1.21 and older'
+    assert info['created_at'] == '2024-08-12'
+    assert info['follower_count'] == '12'
+    assert info['following_count'] == '3'
+
+    info = extract(GITEA_1_21_PROFILE)
+    assert info['_extractor'] == 'Gitea 1.21 and older'
+    assert info['username'] == 'mira'
+    assert info['fullname'] == 'Mira Okafor'
+    assert info['created_at'] == '2024-08-04T17:44:26Z'
+    assert info['location'] == 'Lagos, Nigeria'
+    assert info['website'] == 'https://mira.example.org/'
+    assert info['follower_count'] == '12'
+
+
+def test_gitea_legacy_profile_edge_cases():
+    """Gitea 1.21 and older: an RFC 1123 date, a translated date, no profile, the current layout."""
+    # 1.19 writes the date attribute as RFC 1123, with the plus sign escaped
+    rfc = GITEA_1_21_PROFILE.replace('datetime="2024-08-04T17:44:26Z"', 'datetime="Tue, 03 Jun 2025 14:26:52 &#43;0300"')
+    assert extract(rfc)['created_at'] == '2025-06-03T14:26:52+03:00'
+
+    # a translated label with no attribute: the date is left out, the rest stays
+    german = GITEA_1_13_PROFILE.replace('Joined on Aug 12, 2024', 'Beigetreten am 12. Aug. 2024')
+    info = extract(german)
+    assert 'created_at' not in info
+    assert info['username'] == 'mira'
+
+    # the same chrome without the username span (a 404, an organisation) names nobody
+    assert extract(GITEA_1_13_PROFILE.replace('username text center', 'header text center')) == {}
+
+    # pages with #profile-avatar-card stay with the scheme they had
+    assert extract(GITEA_PROFILE)['_extractor'] == 'Gitea / Forgejo'
+    assert extract(FORGEJO_PROFILE)['_extractor'] == 'Gitea / Forgejo'
