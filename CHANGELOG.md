@@ -2,9 +2,15 @@
 
 ## [Unreleased]
 
+* New schemes for Dutch sites: Partyflock, YouNow (broadcast info API), Newsifier (AjaxShowtime, F1Maximaal, InDeLeiderstrui, Dartsnieuws) and the Pepper deal sites (Pepper NL, mydealz, hotukdeals, dealabs, Chollometro, Promodescuentos, Pepper PL, Preisjaeger, Pepperdeals).
+* Gitea 1.21 and older: a second scheme for instances whose profile page predates the avatar card the `Gitea / Forgejo` scheme looks for (username, fullname, image, registration, location, website, follower and following counts). 61 of the 558 Gitea instances that answered from maigret's database run such a version.
 * Add extraction for the Misskey `users/show` API and the forks that answer like it (uid, username, fullname, bio, image, banner, location, birthday, links, registration, last update, follower, following and note counts). 369 of the 394 instances in maigret's database answered with a profile.
 * XenForo: the username no longer carries the member title ("New member") or a badge such as a verified tick on themes that put them next to or inside the name.
+* More schemes for Dutch sites: Pixelfed profiles (fotofed.nl, echobeach.nl and any other instance), Escapetalk, FR-Fans and Bierista.
+* phpBB profile pages give the member id and join date on boards that hide search from guests, read from the page's canonical link.
+* New scheme for Vinted's member search (all country sites): member id, login, business name, avatar, rating, review count and profile link, for the result whose login is the searched name.
 * Allow `python-dateutil` 4.x.
+* Paragraph: read profiles again, the API stopped sending two of the keys we looked for.
 * Add extraction for 21 sites in maigret's top 500 that returned nothing: Discogs (the profile page, not only the API), Bandcamp fans, OpenStreetMap, Pexels, Kickstarter, DigitalOcean Community, Figma, DEV Community, Strava, note, Ultimate Guitar, Laracasts, Genius, Speaker Deck, HackerOne, crates.io, MusicBrainz, Speedrun.com, RubyGems, LinkedIn public profiles and Issuu
 
 ## [0.1.2] - 2026-11-20
