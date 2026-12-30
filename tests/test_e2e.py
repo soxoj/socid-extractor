@@ -16,6 +16,20 @@ def test_lemmy_api():
     assert info.get('username') == 'Dave'
 
 
+def test_misskey_api():
+    """Misskey API"""
+    import requests
+    # the endpoint only answers POST, which parse() does not send
+    page = requests.post('https://misskey.io/api/users/show', json={'username': 'syuilo'}, headers=HEADERS, timeout=10)
+    assert page.status_code == 200
+    info = extract(page.text)
+
+    assert info.get('_extractor') == 'Misskey API'
+    assert info.get('username') == 'syuilo'
+    assert info.get('created_at', '').startswith('20')
+    assert info.get('posts_count', '').isdigit()
+
+
 @pytest.mark.skip(reason="VK web is SPA; static fetch has no embed with ownerId (2026)")
 def test_vk_user_profile_full():
     """VK user profile"""
@@ -1976,6 +1990,19 @@ def test_gitea_forgejo():
     assert info.get('following_count', '').isdigit()
 
 
+def test_gitea_1_21_and_older():
+    """Gitea 1.21 and older"""
+    # an instance still on 1.21, whose profile page has no #profile-avatar-card
+    info = extract(parse('https://git.nora.codes/nora')[0])
+
+    assert info.get('_extractor') == 'Gitea 1.21 and older'
+    assert info.get('username') == 'nora'
+    assert info.get('created_at') == '2019-01-23T19:18:14Z'
+    assert info.get('website') == 'https://nora.codes'
+    assert info.get('image', '').startswith('https://git.nora.codes/avatars/')
+    assert info.get('follower_count', '').isdigit()
+
+
 def test_bbpress():
     """bbPress"""
     # the WordPress support forums are the largest bbPress board there is, and
@@ -2137,12 +2164,12 @@ def test_smf_profile():
 
 def test_invision_find_member():
     """Invision findMember API"""
-    url = 'https://www.escaped.net/index.php?app=core&module=system&controller=ajax&do=findMember&input=Maureduh'
+    url = 'https://www.scienceforums.net/index.php?app=core&module=system&controller=ajax&do=findMember&input=mar'
     info = extract(parse(url)[0], request_url=url)
 
-    assert info.get('uid') == '1298'
-    assert info.get('username') == 'Maureduh'
-    assert info.get('role') == 'Members'
+    assert info.get('uid') == '22122'
+    assert info.get('username') == 'mar'
+    assert info.get('role') == 'New Members'
 
 
 # Some GitHub runners cannot reach the board (a failed assertion on #332 and
@@ -2193,6 +2220,100 @@ def test_phpbb_subsilver2():
     assert info.get('role') == 'Site Admin'
 
 
+@pytest.mark.rate_limited  # profile data is missing from pages served to GitHub Actions
+def test_partyflock_user():
+    """Partyflock user"""
+    info = extract(parse('https://partyflock.nl/user/adam')[0])
+
+    assert info.get('uid') == '1394837'
+    assert info.get('username') == 'Adam'
+    assert info.get('city') == 'Leusden'
+    assert info.get('location') == 'Leusden, Utrecht'
+    assert info.get('country') == 'Nederland'
+    assert info.get('created_at') == '2016-08-14 09:01'
+    assert int(info.get('partyflock_events_count')) >= 4
+
+
+def test_younow_broadcast_info_api():
+    """YouNow broadcast info API"""
+    info = extract(parse('https://api.younow.com/php/api/broadcast/info/user=blue/')[0])
+
+    assert info.get('uid') == '1520408'
+
+
+def test_newsifier_user():
+    """Newsifier user"""
+    info = extract(parse('https://www.f1maximaal.nl/user/Supermax-')[0])
+
+    assert info.get('uid') == '5080'
+    assert info.get('username') == 'Supermax-'
+    assert 'newsifier' in info.get('image')
+    assert int(info.get('likes_count')) > 14000
+    assert info.get('latest_activity_at').endswith('Z')
+
+
+def test_pepper_user():
+    """Pepper user"""
+    info = extract(parse('https://www.mydealz.de/profile/blue')[0])
+
+    assert info.get('uid') == '1626506'
+    assert info.get('username') == 'blue'
+    assert info.get('created_at') == '2020-06-26 09:55:14 UTC'
+    assert info.get('is_private') == 'False'
+
+
+def test_pixelfed_profile():
+    """Pixelfed profile"""
+    info = extract(parse('https://fotofed.nl/ruud')[0])
+
+    assert info.get('uid') == '401382138514382849'
+    assert info.get('username') == 'ruud'
+    assert info.get('fullname')
+    assert int(info.get('follower_count')) > 0
+
+
+@pytest.mark.rate_limited  # Cloudflare challenges plain requests now and then
+# Since 23.12.2026 Cloudflare answers clients without a browser TLS
+# fingerprint with a "Just a moment..." challenge.
+@pytest.mark.github_failed
+def test_escapetalk_profile():
+    """Escapetalk profile"""
+    curl_requests = pytest.importorskip('curl_cffi.requests')
+    response = curl_requests.get('https://escapetalk.nl/profiel/ironval', impersonate='chrome', timeout=30)
+    if response.status_code == 403:
+        pytest.skip('Escapetalk answered with a Cloudflare challenge')
+    info = extract(response.text)
+
+    assert info.get('username') == 'Ironval'
+    assert info.get('created_at') == '2022-11-01'
+    assert int(info.get('escapetalk_rooms_count')) > 0
+
+
+def test_frfans_profile():
+    """FR-Fans profile"""
+    info = extract(parse('https://www.fr-fans.nl/profiel/feyenaarder')[0])
+
+    assert info.get('username') == 'feyenaarder'
+    assert info.get('created_at') == '2021-08-27'
+    assert 'latest_activity_at' not in info
+
+
+def test_bierista_profile():
+    """Bierista profile"""
+    info = extract(parse('https://bierista.nl/profiles/finja.oldenhage')[0])
+
+    assert info.get('username') == 'finja.oldenhage'
+    assert info.get('fullname') == 'Finja Oldenhage'
+    assert info.get('location')
+
+
+def test_phpbb_profile_without_guest_search():
+    """phpBB profile on a board that hides search from guests"""
+    info = extract(parse('https://www.ovinnederland.nl/memberlist.php?mode=viewprofile&u=71')[0])
+
+    assert info.get('uid') == '71'
+    assert info.get('username') == 'Meltrain'
+    assert info.get('created_at')
 # Discogs answers anything that is not a browser TLS handshake with a Cloudflare
 # challenge; maigret gets the page through curl_cffi. The fixture test in
 # test_socid_improvements.py covers the scheme offline.
@@ -2454,3 +2575,585 @@ def test_issuu_publisher_rsc():
 
     assert info.get('username') == 'alex'
     assert info.get('fullname') == 'Yong Fan Xie'
+
+
+# Cloudflare answers anything without a browser TLS fingerprint with a 403
+# challenge, from GitHub runners too; maigret fetches Vinted with curl_cffi
+# (protection: tls_fingerprint), and so does this test.
+@pytest.mark.github_failed
+def test_vinted_member_search():
+    """Vinted member search"""
+    curl_requests = pytest.importorskip('curl_cffi.requests')
+    url = 'https://www.vinted.co.uk/member/general/search?search_text=second_bloom'
+    response = curl_requests.get(url, impersonate='chrome', timeout=30)
+    if response.status_code == 403:
+        pytest.skip('Vinted answered with a Cloudflare challenge')
+    info = extract(response.text, request_url=url)
+
+    assert info.get('uid') == '130465473'
+    assert info.get('username') == 'second_bloom'
+    assert info.get('is_business') == 'True'
+    assert info.get('url') == 'https://www.vinted.co.uk/member/130465473'
+
+
+def test_35photo():
+    """35photo"""
+    info = extract(parse('https://35photo.pro/@mike007/')[0])
+
+    assert info.get('username') == 'mike007'
+
+
+def test_adplist():
+    """ADPList"""
+    info = extract(parse('https://adplist.org/mentors/felix-lee')[0])
+
+    assert info.get('username') == 'felix-lee'
+    assert info.get('company') == 'ADPList'
+
+
+def test_audiomack():
+    """Audiomack"""
+    info = extract(parse('https://audiomack.com/audiomack')[0])
+
+    assert info.get('username') == 'audiomack'
+    assert 'instagram.com/audiomack' in info.get('links')
+
+
+def test_bionluk():
+    """Bionluk"""
+    info = extract(parse('https://bionluk.com/bionluk')[0])
+
+    assert info.get('uid') == '6ef1b323-86e6-4624-bb2d-6b8478ace8e5'
+    assert info.get('username') == 'bionluk'
+
+
+def test_contra():
+    """Contra"""
+    info = extract(parse('https://contra.com/alex')[0])
+
+    assert info.get('username') == 'alex'
+
+
+def test_cosmos():
+    """Cosmos"""
+    info = extract(parse('https://www.cosmos.so/andy')[0])
+
+    assert info.get('username') == 'andy'
+
+
+@pytest.mark.skip(reason="site refuses plain requests; needs browser TLS impersonation, as maigret does")
+def test_creativepool():
+    """Creativepool"""
+    info = extract(parse('https://creativepool.com/blue')[0])
+
+    assert info.get('username') == 'blue'
+
+
+def test_fine_art_america():
+    """Fine Art America"""
+    info = extract(parse('https://fineartamerica.com/profiles/david-lloyd-glover')[0])
+
+    assert info.get('username') == 'david-lloyd-glover'
+    assert 'instagram.com' in info.get('links')
+
+
+def test_foriio():
+    """Foriio"""
+    info = extract(parse('https://www.foriio.com/yuki')[0])
+
+    assert info.get('username') == 'yuki'
+
+
+def test_fstoppers():
+    """Fstoppers"""
+    info = extract(parse('https://fstoppers.com/u/blue')[0])
+
+    assert info.get('username') == 'blue'
+    assert info.get('occupation') == 'Photographer'
+
+
+def test_know_your_meme():
+    """Know Your Meme"""
+    info = extract(parse('https://knowyourmeme.com/users/don')[0])
+
+    assert info.get('uid') == '15499'
+    assert 'twitter.com' in info.get('links')
+
+
+def test_leanpub():
+    """Leanpub"""
+    info = extract(parse('https://leanpub.com/u/theabbie')[0])
+
+    assert info.get('username') == 'theabbie'
+    assert 'github.com/theabbie' in info.get('links')
+
+
+def test_luma():
+    """Luma"""
+    info = extract(parse('https://luma.com/user/victor')[0])
+
+    assert info.get('username') == 'victor'
+    assert 'linkedin.com' in info.get('links')
+
+
+# GitHub runners get a page without the profile (#357, 23.12.2026, after three
+# reruns); our own machine gets it every time.
+@pytest.mark.github_failed
+def test_magic_ly():
+    """Magic.ly"""
+    info = extract(parse('https://magic.ly/john')[0])
+
+    assert info.get('username') == 'John'
+    assert 'instagram.com' in info.get('links')
+
+
+def test_musicboard():
+    """Musicboard"""
+    info = extract(parse('https://musicboard.app/alex')[0])
+
+    assert info.get('uid') == 'd82e1627-02b2-4460-829f-239acd2de5a9'
+    assert info.get('username') == 'alex'
+
+
+def test_rutube():
+    """Rutube"""
+    info = extract(parse('https://rutube.ru/u/rutube/')[0])
+
+    assert info.get('username') == 'rutube'
+    assert info.get('fullname') == 'RUTUBE'
+
+
+def test_slideserve():
+    """SlideServe"""
+    info = extract(parse('https://www.slideserve.com/blue')[0])
+
+    assert info.get('username') == 'blue'
+
+
+def test_wellfound():
+    """Wellfound"""
+    info = extract(parse('https://wellfound.com/u/naval')[0])
+
+    assert info.get('username') == 'naval'
+    assert 'twitter.com/naval' in info.get('links')
+
+
+@pytest.mark.skip(reason="site refuses plain requests; needs browser TLS impersonation, as maigret does")
+def test_werk_aan_de_muur():
+    """Werk aan de Muur"""
+    info = extract(parse('https://anna.werkaandemuur.nl/')[0])
+
+    assert info.get('username') == 'anna'
+    assert info.get('country_code') == 'NL'
+
+
+@pytest.mark.skip(reason="site refuses plain requests; needs browser TLS impersonation, as maigret does")
+def test_zillow():
+    """Zillow"""
+    info = extract(parse('https://www.zillow.com/profile/Maggie-Alegria/')[0])
+
+    assert info.get('username') == 'Maggie-Alegria'
+
+
+def test_zoomit_ir():
+    """Zoomit.ir"""
+    info = extract(parse('https://www.zoomit.ir/user/rezaghezi/')[0])
+
+    assert info.get('uid') == '687e545e-eacb-4bd8-bdc0-70be06dba7e4'
+    assert info.get('username') == 'rezaghezi'
+
+
+def test_audius_api():
+    """Audius API"""
+    info = extract(parse('https://api.audius.co/v1/users/handle/deadmau5?app_name=maigret')[0])
+
+    assert info.get('uid') == '404'
+    assert info.get('username') == 'deadmau5'
+    assert info.get('twitter_username') == 'deadmau5'
+
+
+def test_beatsaver_api():
+    """BeatSaver API"""
+    info = extract(parse('https://beatsaver.com/api/users/name/joetastic')[0])
+
+    assert info.get('uid') == '58338'
+    assert info.get('username') == 'Joetastic'
+
+
+def test_torre_api():
+    """Torre API"""
+    info = extract(parse('https://torre.ai/api/genome/bios/torrenegra')[0])
+
+    assert info.get('uid') == '13'
+    assert info.get('username') == 'torrenegra'
+    assert info.get('github_username') == 'torrenegra'
+
+
+def test_skool():
+    """Skool"""
+    info = extract(parse('https://www.skool.com/@alex')[0])
+
+    assert info.get('uid') == '503426ff599841d8b15e32a2c08c92cd'
+    assert info.get('username') == 'alex'
+    assert 'youtube.com' in info.get('links')
+
+
+def test_daily_dev():
+    """daily.dev"""
+    info = extract(parse('https://app.daily.dev/idoshamun')[0])
+
+    assert info.get('uid') == '28849d86070e4c099c877ab6837c61f0'
+    assert info.get('username') == 'idoshamun'
+    assert 'github.com/idoshamun' in info.get('links')
+
+
+@pytest.mark.skip(reason="Cloudflare refuses the requests client (403); maigret gets the page")
+def test_cara():
+    """Cara"""
+    info = extract(parse('https://cara.app/loish')[0])
+
+    assert info.get('uid') == '0290841c-47d3-4e50-9122-a854bc12f4b4'
+    assert info.get('username') == 'loish'
+
+
+def test_glass():
+    """Glass"""
+    info = extract(parse('https://glass.photo/tom')[0])
+
+    assert info.get('uid') == '1b21a2a2-58b5-4b3c-9d29-22d9bada82ab'
+    assert info.get('username') == 'tom'
+
+
+def test_savee():
+    """Savee"""
+    info = extract(parse('https://savee.com/john/')[0])
+
+    assert info.get('uid') == '5970f470ace78b5e43fb0330'
+    assert info.get('username') == 'john'
+
+
+def test_flowpage():
+    """Flowpage"""
+    info = extract(parse('https://www.flow.page/john')[0])
+
+    assert info.get('uid') == '5fcf168b-0466-4d1f-aa6a-50a7dbb2e32e'
+    assert info.get('username') == 'john'
+
+
+@pytest.mark.skip(reason="site refuses plain requests; needs browser TLS impersonation, as maigret does")
+def test_makerworld():
+    """MakerWorld"""
+    info = extract(parse('https://makerworld.com/en/@BambuLab')[0])
+
+    assert info.get('uid') == '3614949154'
+    assert info.get('username') == 'BambuLab'
+
+
+@pytest.mark.skip(reason="site refuses plain requests; needs browser TLS impersonation, as maigret does")
+def test_werkspot():
+    """Werkspot"""
+    info = extract(parse('https://www.werkspot.nl/profiel/jan')[0])
+
+    assert info.get('uid') == '2677263'
+    assert info.get('username') == 'jan'
+
+
+@pytest.mark.skip(reason="Cloudflare refuses the requests client (403); maigret gets the page")
+def test_hardcover():
+    """Hardcover"""
+    info = extract(parse('https://hardcover.app/@adam')[0])
+
+    assert info.get('uid') == '1'
+    assert info.get('username') == 'adam'
+    assert 'github.com/adamfortuna' in info.get('links')
+
+
+def test_savvycal():
+    """SavvyCal"""
+    info = extract(parse('https://savvycal.com/derrick')[0])
+
+    assert info.get('uid') == 'scope_01ED74HMFGGMY24S7D0M0VCMQ4'
+    assert info.get('username') == 'derrick'
+    assert 'twitter.com/derrickreimer' in info.get('links')
+
+
+def test_stackblitz():
+    """StackBlitz"""
+    info = extract(parse('https://stackblitz.com/@blue')[0])
+
+    assert info.get('uid') == '1104391'
+    assert info.get('username') == 'blue'
+
+
+# Failed on all five GitHub runners on #357 (23.12.2026, each after three
+# reruns) after passing there an hour earlier; our own machine gets the profile
+# every time.
+@pytest.mark.github_failed
+def test_campsite():
+    """Campsite"""
+    info = extract(parse('https://campsite.bio/blue')[0])
+
+    assert info.get('uid') == '611552f451014b2524f2907a'
+    assert 'https://' in info.get('links')
+
+
+@pytest.mark.skip(reason="Cloudflare refuses the requests client (403); maigret gets the page")
+def test_8a_nu():
+    """8a.nu"""
+    info = extract(parse('https://www.8a.nu/user/adam-ondra')[0])
+
+    assert info.get('uid') == '1476'
+    assert info.get('username') == 'adam-ondra'
+    assert info.get('country_code') == 'CZ'
+
+
+def test_petje_af():
+    """Petje af"""
+    info = extract(parse('https://petje.af/alex')[0])
+
+    assert info.get('uid') == '0zeqmh43B0AYjTiXVvHk'
+    assert info.get('username') == 'alex'
+
+
+def test_medal():
+    """Medal"""
+    info = extract(parse('https://medal.tv/u/alex')[0])
+
+    assert info.get('uid') == '433546186'
+    assert info.get('username') == 'Alex'
+
+
+def test_stan_store():
+    """Stan Store"""
+    info = extract(parse('https://stan.store/alex')[0])
+
+    assert info.get('username') == 'Alex'
+
+
+@pytest.mark.skip(reason="site refuses plain requests; needs browser TLS impersonation, as maigret does")
+def test_nexus_mods():
+    """Nexus Mods"""
+    info = extract(parse('https://www.nexusmods.com/profile/Dark0ne')[0])
+
+    assert info.get('uid') == '1'
+    assert info.get('username') == 'Dark0ne'
+    assert info.get('created_at') == '2003-07-15T17:01:46Z'
+
+
+def test_lit_link():
+    """lit.link"""
+    info = extract(parse('https://lit.link/en/alex')[0])
+
+    assert info.get('uid') == 'dc60eb7b-3e01-4564-9ddf-b90867bb6643'
+    assert info.get('username') == 'alex'
+    assert 'instagram.com' in info.get('links')
+
+
+def test_donatik():
+    """Donatik"""
+    info = extract(parse('https://gypsyjitsu.donatik.ua/')[0])
+
+    assert info.get('uid') == 'af42c000-edb1-49cb-b2f0-6e1320e052af'
+    assert info.get('username') == 'gypsyjitsu'
+    assert 'twitch.tv' in info.get('links')
+
+
+def test_udio():
+    """Udio"""
+    info = extract(parse('https://www.udio.com/creators/john')[0])
+
+    assert info.get('uid') == '52b07df3-52a0-4a29-9271-b3a7133ec9f3'
+    assert info.get('username') == 'john'
+
+
+@pytest.mark.skip(reason="Cloudflare refuses the requests client (403); maigret gets the page")
+def test_whatnot():
+    """Whatnot"""
+    info = extract(parse('https://www.whatnot.com/user/john')[0])
+
+    assert info.get('uid') == '196'
+    assert info.get('username') == 'john'
+
+
+def test_frontend_mentor():
+    """Frontend Mentor"""
+    info = extract(parse('https://www.frontendmentor.io/profile/artimys')[0])
+
+    assert info.get('uid') == '5f6a7bee70aa013252de7007'
+    assert info.get('username') == 'artimys'
+    assert info.get('github_username') == 'artimys'
+
+
+@pytest.mark.skip(reason="Cloudflare refuses the requests client (403); maigret gets the page")
+def test_inkitt():
+    """Inkitt"""
+    info = extract(parse('https://www.inkitt.com/AidenIsObsessed')[0])
+
+    assert info.get('uid') == '5592961'
+    assert info.get('username') == 'AidenIsObsessed'
+
+
+def test_webtoon():
+    """WEBTOON"""
+    info = extract(parse('https://www.webtoons.com/en/creator/alex')[0])
+
+    assert info.get('uid') == 'tg6o1h'
+    assert info.get('username') == 'Alex'
+
+
+@pytest.mark.skip(reason="Cloudflare refuses the requests client (403); maigret gets the page")
+def test_haunt_gg():
+    """haunt.gg"""
+    info = extract(parse('https://haunt.gg/john')[0])
+
+    assert info.get('uid') == '2912'
+    assert info.get('username') == 'john'
+
+
+@pytest.mark.skip(reason="Cloudflare refuses the requests client (403); maigret gets the page")
+def test_bio_link():
+    """Bio Link"""
+    info = extract(parse('https://bio.link/john')[0])
+
+    assert info.get('username') == 'john'
+    assert 'instagram.com' in info.get('links')
+
+
+def test_choko_link():
+    """Choko.Link"""
+    info = extract(parse('https://choko.link/ForgedSteelTools')[0])
+
+    assert info.get('username') == 'ForgedSteelTools'
+    assert 'instagram.com/forgedsteeltools' in info.get('links')
+
+
+# GitHub runners get a page without the profile (#357, 23.12.2026, after three
+# reruns); our own machine gets it every time.
+@pytest.mark.github_failed
+def test_the_storygraph():
+    """The StoryGraph"""
+    info = extract(parse('https://app.thestorygraph.com/profile/nadia')[0])
+
+    assert info.get('username') == 'nadia'
+    assert 'instagram.com/nodunayo' in info.get('links')
+
+
+def test_lospec():
+    """Lospec"""
+    info = extract(parse('https://lospec.com/skeddles')[0])
+
+    assert info.get('uid') == '5cec1aa58bfeca233f9b1e95'
+    assert info.get('username') == 'skeddles'
+    assert 'instagram.com/skeddles' in info.get('links')
+
+
+@pytest.mark.skip(reason="site refuses plain requests; needs browser TLS impersonation, as maigret does")
+def test_payhip():
+    """Payhip"""
+    info = extract(parse('https://payhip.com/alex')[0])
+
+    assert info.get('username') == 'alex'
+    assert 'twitter.com' in info.get('links')
+
+
+def test_changelog():
+    """Changelog"""
+    info = extract(parse('https://changelog.com/person/blue')[0])
+
+    assert info.get('fullname') == 'David Blue'
+    assert 'github.com' in info.get('links')
+
+
+def test_replicate():
+    """Replicate"""
+    info = extract(parse('https://replicate.com/andreasjansson')[0])
+
+    assert info.get('username') == 'andreasjansson'
+    assert 'github.com/andreasjansson' in info.get('links')
+
+
+def test_dorahacks():
+    """DoraHacks"""
+    info = extract(parse('https://dorahacks.io/hacker/alex')[0])
+
+    assert info.get('username') == 'alex'
+
+
+@pytest.mark.skip(reason="Cloudflare refuses the requests client (403); maigret gets the page")
+def test_indie_hackers():
+    """Indie Hackers"""
+    info = extract(parse('https://www.indiehackers.com/csallen')[0])
+
+    assert info.get('username') == 'csallen'
+    assert 'github.com/courthead' in info.get('links')
+
+
+def test_hearthis_at():
+    """hearthis.at"""
+    info = extract(parse('https://hearthis.at/shawne/')[0])
+
+    assert info.get('username') == 'shawne'
+    assert 'facebook.com' in info.get('links')
+
+
+def test_guns_lol():
+    """guns.lol"""
+    info = extract(parse('https://guns.lol/john')[0])
+
+    assert info.get('uid') == '2081043'
+    assert info.get('username') == 'john'
+
+
+def test_itaku_api():
+    """Itaku API"""
+    info = extract(parse('https://itaku.ee/api/user_profiles/luna/')[0])
+
+    assert info.get('uid') == '2384'
+    assert info.get('username') == 'luna'
+
+
+def test_onlylinks():
+    """OnlyLinks"""
+    info = extract(parse('https://onlylinks.com/onlylinks')[0])
+
+    assert info.get('uid') == '26216'
+    assert info.get('username') == 'onlylinks'
+    assert 'instagram.com/onlylinkscom' in info.get('links')
+
+
+def test_f2f():
+    """F2F"""
+    info = extract(parse('https://f2f.com/f2f/')[0])
+
+    assert info.get('username') == 'f2f'
+
+
+def test_sofurry():
+    """SoFurry"""
+    info = extract(parse('https://sofurry.com/u/toumal')[0])
+
+    assert info.get('username') == 'Toumal'
+    assert 'furaffinity.net/user/Toumal' in info.get('links')
+
+
+def test_peertube_api():
+    """PeerTube API"""
+    body, status = parse('https://framatube.org/api/v1/accounts/framasoft', timeout=10)
+    assert status == 200
+    info = extract(body)
+
+    assert info.get('_extractor') == 'PeerTube API'
+    assert info.get('username') == 'framasoft'
+    assert info.get('created_at', '').startswith('20')
+    assert info.get('follower_count', '').isdigit()
+
+
+def test_datalife_engine():
+    """DataLife Engine"""
+    # every DLE site has its own userinfo template; this one keeps the stock labels
+    info = extract(parse('https://superkarate.ru/index.php?subaction=userinfo&user=admin')[0])
+
+    assert info.get('_extractor') == 'DataLife Engine'
+    assert info.get('username') == 'admin'
+    assert info.get('created_at') == '2004-01-19T23:05'
+    assert info.get('role')
