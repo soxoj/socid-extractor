@@ -310,8 +310,8 @@ def test_my_mail_main():
     info = extract(parse('https://my.mail.ru/mail/zubovo/')[0])
 
     assert info.get('mail_id') == '13425818'
-    assert info.get('mail_uid') == '6667000454247668890'
-    # there is no auId
+    # there is no auId on this page
+    assert 'mail_uid' not in info
     assert info.get('name') == 'Олег Зубов'
     assert info.get('username') == 'zubovo'
     assert info.get('email') == 'zubovo@mail.ru'

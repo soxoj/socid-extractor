@@ -3721,3 +3721,37 @@ def test_openstreetmap_user_without_edits():
     assert info['created_at'].startswith('2018-03-10')
     assert 'latest_activity_at' not in info
     assert extract(page % 'September 15, 2026')['latest_activity_at'].startswith('2026-09-15')
+
+
+def test_my_mail_makes_no_request_of_its_own(monkeypatch):
+    """
+    Verifies the **My Mail.ru** scheme reads the page it was given and nothing else.
+
+    **Check:** no socket is opened, and `mail_uid` comes from the page's own `auId`.
+    It used to be looked up on appsmail.ru over plain HTTP, outside the caller's proxy.
+    """
+    import socket
+
+    def refuse(*args, **kwargs):
+        raise AssertionError('extract() opened a connection')
+
+    monkeypatch.setattr(socket, 'getaddrinfo', refuse)
+    page = """<a href="https://my.mail.ru/"></a>
+<script type="text/plain" data-mru-fragment="models/user/journal">
+	{
+		"name": "Alice",
+		"id": "1",
+		"auId": "%s",
+		"email": "alice@mail.ru",
+		"dir": "/mail/alice/",
+		"isVip": false,
+		"isCommunity": false,
+		"isVideoChannel": false
+	}
+</script>"""
+
+    info = extract(page % '42')
+    assert info['username'] == 'alice'
+    assert info['mail_uid'] == info['au_id'] == '42'
+
+    assert 'mail_uid' not in extract(page % '')

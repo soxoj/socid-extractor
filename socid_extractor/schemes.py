@@ -3483,7 +3483,7 @@ schemes = {
         'regex': r'journal">\s+({\s+"name":[\s\S]+?})',
         'extract_json': True,
         'fields': {
-            'mail_uid': lambda x: get_mymail_uid(x.get('dir').split('/')[-2] if x else ''),
+            'mail_uid': lambda x: x.get('auId'),
             'mail_id': lambda x: x.get('id'),
             'username': lambda x: x.get('dir').split('/')[-2] if x else '',
             'au_id': lambda x: x.get('auId'),
