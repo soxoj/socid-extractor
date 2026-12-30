@@ -95,8 +95,8 @@ short, fixed pipeline:
    * - Key gate
      - If ``OPENAI_API_KEY`` is unset, return ``{}``.
    * - One model call
-     - Lazily ``import openai`` and make a single ``gpt-4o`` call —
-       ``temperature=0``, ``max_tokens=256``,
+     - Lazily ``import openai`` and make a single ``gpt-6-luna`` call —
+       ``reasoning_effort='none'``, ``temperature=0``, ``max_completion_tokens=256``,
        ``response_format={'type': 'json_object'}``. The current date is injected into
        the **user** turn so the model can resolve relative dates.
    * - Shape the output
@@ -195,12 +195,12 @@ many sites. The levers, ranked by impact:
    reach the API.
 3. **A single ``json_object`` call, with no retry** — the response is first-try
    parseable JSON, so there is no double-billed retry.
-4. **``max_tokens=256``** plus the "omit any key you cannot fill" instruction trims the
+4. **``max_completion_tokens=256``** plus the "omit any key you cannot fill" instruction trims the
    output side.
 
-In practice a call costs roughly **$0.007–0.01** on ``gpt-4o``, and **$0** on thin or
-no-key pages. The model is a single constant, ``MODEL = 'gpt-4o'``, so swapping to a
-newer model is a one-line change.
+At OpenAI's list price a call should cost less than **$0.001** on ``gpt-6-luna``, and **$0**
+on thin or no-key pages. The model is a single constant, ``MODEL = 'gpt-6-luna'``. Before
+swapping it, check that the new model accepts the parameters of the call.
 
 Quality bar
 -----------
@@ -219,7 +219,7 @@ The eval lives in ``tests/test_ai_fallback_eval.py`` and has two layers:
   behaviour — the budget cap, needle survival, script-noise dropping, ``nav`` / footer
   stripping — plus the wiring (default-off returns ``{}`` without importing ``openai``,
   a scheme-covered page still wins, the thin-page and no-key short-circuits).
-- A **gpt-4o-gated layer** marked ``ai_eval`` that drives real
+- A **gpt-6-luna-gated layer** marked ``ai_eval`` that drives real
   ``extract(page, use_ai_fallback=True)`` calls over frozen fixtures. It requires
   ``OPENAI_API_KEY`` and is skipped otherwise.
 
