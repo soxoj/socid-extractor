@@ -17,6 +17,7 @@
 * Paragraph: read profiles again, the API stopped sending two of the keys we looked for.
 * Add extraction for 21 sites in maigret's top 500 that returned nothing: Discogs (the profile page, not only the API), Bandcamp fans, OpenStreetMap, Pexels, Kickstarter, DigitalOcean Community, Figma, DEV Community, Strava, note, Ultimate Guitar, Laracasts, Genius, Speaker Deck, HackerOne, crates.io, MusicBrainz, Speedrun.com, RubyGems, LinkedIn public profiles and Issuu
 * Fix `--cookie-jar` dropping cookies when a domain has cookies for more than one path.
+* `--activation` for Twitter and Vimeo gives up after 10 seconds when the site doesn't answer, instead of waiting forever.
 
 ## [0.1.2] - 2026-11-20
 **Highlights:**
