@@ -8,7 +8,7 @@ output (``Dict[str, str]`` tagged with ``_extractor='ai_fallback'``).
 
 Cost is the design constraint (this runs across many sites): ``reduce_page`` is
 the dominant lever, thin pages short-circuit to ``$0`` without an API call, and
-the single ``json_object`` call is capped at ``max_tokens``. ``openai`` is an
+the single ``json_object`` call is capped at ``max_completion_tokens``. ``openai`` is an
 optional ``[ai]`` extra imported lazily, so normal use never needs it.
 """
 
@@ -25,7 +25,7 @@ from .utils import extract_next_data
 
 BUDGET = 8000       # chars of reduced page sent to the model (~2000 tokens) — the cost knob
 MIN_CHARS = 200     # below this the reduced page has no facts worth an API call
-MODEL = 'gpt-4o'    # ponytail: single constant; swap to a newer model in one line
+MODEL = 'gpt-6-luna'    # ponytail: single constant; check the parameters below when swapping it
 
 # Subset of FIELDS.md the model may emit. Keep in sync with FIELDS.md.
 FIELDS = (
@@ -185,7 +185,10 @@ def extract_with_ai(page):
         resp = openai.OpenAI().chat.completions.create(
             model=MODEL,
             temperature=0,
-            max_tokens=256,
+            # A reasoning model: it accepts temperature only at effort 'none', which
+            # also keeps reasoning from using up the output cap. Sent as extra_body
+            # because openai < 1.58 has no such arguments.
+            extra_body={'reasoning_effort': 'none', 'max_completion_tokens': 256},
             response_format={'type': 'json_object'},
             messages=[
                 {'role': 'system', 'content': SYSTEM_PROMPT},
