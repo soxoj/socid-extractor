@@ -30,9 +30,10 @@ nothing) **and** ``use_ai_fallback=True``. Because the default is ``False``, eve
 existing caller — including :doc:`Maigret <maigret-integration>` and the whole test
 suite — is byte-for-byte unaffected and never triggers a model call.
 
-When it does run, it never raises. If there is no API key, the ``openai`` dependency
-is missing, the reduced page is too thin, or the model returns nothing usable, it
-returns ``{}`` — the same empty result an unmatched page already produced.
+When it does run, it never raises. It returns ``{}`` silently if there is no API key
+or the reduced page is too thin. Failures such as a missing ``openai`` dependency,
+a failed API call, or invalid JSON log a warning and return ``{}``. A model response
+with no usable fields also returns ``{}``.
 
 Enabling it
 -----------
@@ -69,7 +70,8 @@ On the CLI, add ``--ai-fallback``:
 
    socid_extractor --url https://example.com/user/jane --ai-fallback
 
-Without a key or without the dependency installed, the call silently returns ``{}``.
+Without a key the call silently returns ``{}``. Without the dependency it logs a
+warning and returns ``{}``.
 The ``openai`` import is lazy, so normal use — the default path with the flag off —
 never imports it.
 

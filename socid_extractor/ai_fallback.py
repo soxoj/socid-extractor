@@ -199,7 +199,7 @@ def extract_with_ai(page):
         )
         data = json.loads(resp.choices[0].message.content)
     except Exception as e:                      # missing dep / network / bad JSON
-        logging.debug('AI fallback failed: %s', e)
+        logging.warning('AI fallback failed: %s', e)
         return {}
 
     if not isinstance(data, dict):

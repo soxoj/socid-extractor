@@ -66,7 +66,7 @@ def run():
 
     args = parser.parse_args()
 
-    log_level = logging.ERROR
+    log_level = logging.WARNING
     if args.verbose:
         log_level = logging.INFO
     elif args.debug:
