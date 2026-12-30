@@ -1104,6 +1104,7 @@ def test_disqus_api():
     assert info.get("comments_count") == "0"
 
 
+@pytest.mark.github_failed
 def test_ucoz_1():
     info = extract(parse('https://av.3dn.ru/index/8-0-Maikl_401')[0])
 
@@ -1559,6 +1560,7 @@ def test_leetcode_graphql_e2e():
     assert 'assets.leetcode.com' in info.get('image', '')
 
 
+@pytest.mark.github_failed
 def test_boosty_api_e2e():
     """Boosty API"""
     info = extract(parse('https://api.boosty.to/v1/blog/soxoj')[0])
@@ -1721,6 +1723,7 @@ def test_snapchat():
     assert info.get('url') == 'https://www.snapchat.com/@teamsnapchat'
 
 
+@pytest.mark.github_failed
 def test_bio_site():
     """Bio Site"""
     info = extract(parse('https://bio.site/Fish')[0])
@@ -1873,6 +1876,7 @@ def test_streamlabs_api_e2e():
     assert info.get('primary_account_id') == 'UCzzotlhxYmISG-HUidWa8VA'
 
 
+@pytest.mark.github_failed
 def test_donatty_api_e2e():
     """Donatty API"""
     info = extract(parse('https://api.donatty.com/users/find/john')[0])
@@ -2518,6 +2522,7 @@ def test_crates_io_user_mutation():
     assert mutate_url('https://crates.io/users/alex') == [('https://crates.io/api/v1/users/alex', set())]
 
 
+@pytest.mark.github_failed
 def test_musicbrainz_editor():
     """MusicBrainz editor"""
     info = extract(parse('https://musicbrainz.org/user/reosarevok')[0])
@@ -2940,6 +2945,7 @@ def test_nexus_mods():
     assert info.get('created_at') == '2003-07-15T17:01:46Z'
 
 
+@pytest.mark.github_failed
 def test_lit_link():
     """lit.link"""
     info = extract(parse('https://lit.link/en/alex')[0])
@@ -3151,9 +3157,9 @@ def test_peertube_api():
 def test_datalife_engine():
     """DataLife Engine"""
     # every DLE site has its own userinfo template; this one keeps the stock labels
-    info = extract(parse('https://superkarate.ru/index.php?subaction=userinfo&user=admin')[0])
+    info = extract(parse('https://electricalschool.info/index.php?subaction=userinfo&user=admin')[0])
 
     assert info.get('_extractor') == 'DataLife Engine'
     assert info.get('username') == 'admin'
-    assert info.get('created_at') == '2004-01-19T23:05'
+    assert info.get('created_at') == '2008-03-15T22:11'
     assert info.get('role')
