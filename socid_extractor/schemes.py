@@ -1662,7 +1662,8 @@ def _osm_user(page):
         'bio': _strip_tags(_search_group(r'<div class="richtext text-break">([\s\S]*?)</div>', body)),
         'links': re.findall(r'<a class="icon-link[^"]*"[^>]*href="(https?://[^"]+)"', body) or None,
         'created_at': dates[0] if dates else None,
-        'latest_activity_at': dates[1] if len(dates) > 1 else None,
+        # someone who never edited has "No activity yet" there, not a date
+        'latest_activity_at': dates[1] if len(dates) > 1 and re.search(r'\d', dates[1]) else None,
         'edit_count': count('history'),
         'osm_notes_count': count('notes'),
         'osm_traces_count': count('traces'),

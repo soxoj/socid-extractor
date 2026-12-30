@@ -12,9 +12,11 @@
 * More schemes for Dutch sites: Pixelfed profiles (fotofed.nl, echobeach.nl and any other instance), Escapetalk, FR-Fans and Bierista.
 * phpBB profile pages give the member id and join date on boards that hide search from guests, read from the page's canonical link.
 * New scheme for Vinted's member search (all country sites): member id, login, business name, avatar, rating, review count and profile link, for the result whose login is the searched name.
+* `--file` always reads the page as UTF-8, so it no longer crashes or garbles text on Windows.
 * Allow `python-dateutil` 4.x.
 * Paragraph: read profiles again, the API stopped sending two of the keys we looked for.
 * Add extraction for 21 sites in maigret's top 500 that returned nothing: Discogs (the profile page, not only the API), Bandcamp fans, OpenStreetMap, Pexels, Kickstarter, DigitalOcean Community, Figma, DEV Community, Strava, note, Ultimate Guitar, Laracasts, Genius, Speaker Deck, HackerOne, crates.io, MusicBrainz, Speedrun.com, RubyGems, LinkedIn public profiles and Issuu
+* Fix `--cookie-jar` dropping cookies when a domain has cookies for more than one path.
 
 ## [0.1.2] - 2026-11-20
 **Highlights:**
