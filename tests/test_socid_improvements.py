@@ -3684,3 +3684,17 @@ def test_vinted_member_search_without_exact_login():
               'isBusiness': False, 'businessAccountName': '$undefined'}]
     assert extract(_vinted_search_page('jan', users)) == {}
     assert extract(_vinted_search_page('jan', [])) == {}
+
+
+def test_openstreetmap_user_without_edits():
+    """OpenStreetMap: "No activity yet" is not a date."""
+    page = (
+        '<body class="users users-show"><div class="content-heading bg-body-secondary"><h1>jo</h1>'
+        '<dl><dd class="list-inline-item">March 10, 2018</dd><dd class="list-inline-item">%s</dd></dl>'
+        '<div class="content-body"><turbo-frame id="user_42_heatmap"></turbo-frame></div></body>')
+    info = extract(page % 'No activity yet')
+    assert info['uid'] == '42'
+    assert info['username'] == 'jo'
+    assert info['created_at'].startswith('2018-03-10')
+    assert 'latest_activity_at' not in info
+    assert extract(page % 'September 15, 2026')['latest_activity_at'].startswith('2026-09-15')
