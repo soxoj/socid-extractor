@@ -2164,12 +2164,12 @@ def test_smf_profile():
 
 def test_invision_find_member():
     """Invision findMember API"""
-    url = 'https://www.escaped.net/index.php?app=core&module=system&controller=ajax&do=findMember&input=Maureduh'
+    url = 'https://www.scienceforums.net/index.php?app=core&module=system&controller=ajax&do=findMember&input=mar'
     info = extract(parse(url)[0], request_url=url)
 
-    assert info.get('uid') == '1298'
-    assert info.get('username') == 'Maureduh'
-    assert info.get('role') == 'Members'
+    assert info.get('uid') == '22122'
+    assert info.get('username') == 'mar'
+    assert info.get('role') == 'New Members'
 
 
 # Some GitHub runners cannot reach the board (a failed assertion on #332 and
