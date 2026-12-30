@@ -6,13 +6,36 @@ Each test documents *what* is verified (see docstrings on test functions and ass
 """
 import json
 
+import pytest
+
 from socid_extractor.main import extract, mutate_url
 from socid_extractor.postprocessor import Gravatar, StripInvalidGravatarUrls
 from socid_extractor.schemes import schemes
 from socid_extractor.utils import (
+    import_cookiejar,
     imgur_profile_avatar_url, is_bare_gravatar_root_url, is_valid_gravatar_email_hash,
     safe_deep_get, extract_next_data, next_data_page_props,
 )
+
+
+def test_import_cookiejar_reads_cookies_of_every_path(tmp_path):
+    jar = tmp_path / 'cookies.txt'
+    jar.write_text(
+        '# Netscape HTTP Cookie File\n'
+        '.example.com\tTRUE\t/accounts\tFALSE\t0\tlang\ten\n'
+        '.example.com\tTRUE\t/\tFALSE\t0\tsessionid\tabc\n'
+        '.example.org\tTRUE\t/\tFALSE\t0\ttoken\txyz\n'
+    )
+    assert import_cookiejar(str(jar)) == {'lang': 'en', 'sessionid': 'abc', 'token': 'xyz'}
+
+
+@pytest.mark.parametrize('paths', [('/', '/accounts'), ('/accounts', '/')])
+def test_import_cookiejar_prefers_the_root_path(tmp_path, paths):
+    jar = tmp_path / 'cookies.txt'
+    jar.write_text('# Netscape HTTP Cookie File\n' + ''.join(
+        f'.example.com\tTRUE\t{path}\tFALSE\t0\tsessionid\tvalue of {path}\n' for path in paths
+    ))
+    assert import_cookiejar(str(jar)) == {'sessionid': 'value of /'}
 
 
 def test_tiktok_hydration_script_extracts_user_and_stats():
@@ -3198,7 +3221,7 @@ def test_scheme_names_are_unique():
     from collections import Counter
     from pathlib import Path
 
-    source = (Path(__file__).parent.parent / 'socid_extractor' / 'schemes.py').read_text()
+    source = (Path(__file__).parent.parent / 'socid_extractor' / 'schemes.py').read_text(encoding='utf-8')
     for node in ast.walk(ast.parse(source)):
         if (
             isinstance(node, ast.Assign)
