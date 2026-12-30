@@ -11,9 +11,11 @@ def import_cookiejar(filename):
     cookies_obj.load(ignore_discard=True, ignore_expires=True)
     cookies = {}
 
-    for domain in cookies_obj._cookies.values():
-        for key, cookie in list(domain.values())[0].items():
-            cookies[key] = cookie.value
+    for paths in cookies_obj._cookies.values():
+        # "/" comes last, so that it wins if another path has a cookie of the same name
+        for path in sorted(paths, key=lambda path: path == '/'):
+            for name, cookie in paths[path].items():
+                cookies[name] = cookie.value
     return cookies
 
 
