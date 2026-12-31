@@ -89,7 +89,8 @@ def run():
 
     # load from file
     if args.file:
-        page = open(args.file).read()
+        with open(args.file, encoding='utf-8') as f:
+            page = f.read()
         info = extract(page, use_ai_fallback=args.ai_fallback)
         if args.json:
             print(json.dumps(jsonify_info(info), ensure_ascii=False, indent=2, default=str))

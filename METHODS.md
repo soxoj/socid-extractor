@@ -148,7 +148,7 @@
 143 | Chess.com HTML | [chess_com_html_e2e](https://github.com/soxoj/socid-extractor/search?q=test_chess_com_html_e2e) | chess.com HTML endpoint times out from CI (2026) |
 144 | Roblox HTML | [roblox_html_e2e](https://github.com/soxoj/socid-extractor/search?q=test_roblox_html_e2e) |  |
 145 | LeetCode GraphQL | [leetcode_graphql_e2e](https://github.com/soxoj/socid-extractor/search?q=test_leetcode_graphql_e2e) |  |
-146 | Boosty API | [boosty_api_e2e](https://github.com/soxoj/socid-extractor/search?q=test_boosty_api_e2e) |  |
+146 | Boosty API | [boosty_api_e2e](https://github.com/soxoj/socid-extractor/search?q=test_boosty_api_e2e) | requests from GitHub Actions CI servers are blocked |
 147 | Threads |  |  |
 148 | Smule |  |  |
 149 | Warpcast API | [warpcast_api_e2e](https://github.com/soxoj/socid-extractor/search?q=test_warpcast_api_e2e) |  |
@@ -167,7 +167,7 @@
 162 | Snapchat | [snapchat](https://github.com/soxoj/socid-extractor/search?q=test_snapchat) |  |
 163 | Discourse API | [discourse_api](https://github.com/soxoj/socid-extractor/search?q=test_discourse_api) |  |
 164 | Flarum API | [flarum_api](https://github.com/soxoj/socid-extractor/search?q=test_flarum_api) |  |
-165 | Bio Site | [bio_site](https://github.com/soxoj/socid-extractor/search?q=test_bio_site) |  |
+165 | Bio Site | [bio_site](https://github.com/soxoj/socid-extractor/search?q=test_bio_site) | requests from GitHub Actions CI servers are blocked |
 166 | Faceit API | [faceit_api](https://github.com/soxoj/socid-extractor/search?q=test_faceit_api) |  |
 167 | Fansly API | [fansly_api](https://github.com/soxoj/socid-extractor/search?q=test_fansly_api) |  |
 168 | bunq.me API | [bunq_me_api](https://github.com/soxoj/socid-extractor/search?q=test_bunq_me_api) | anti-bot / captcha / rate limiting from the site |
@@ -185,7 +185,7 @@
 180 | GDBrowser API | [gdbrowser_api_e2e](https://github.com/soxoj/socid-extractor/search?q=test_gdbrowser_api_e2e) | cloudflare |
 181 | StreamElements API | [streamelements_api_e2e](https://github.com/soxoj/socid-extractor/search?q=test_streamelements_api_e2e) |  |
 182 | Streamlabs API | [streamlabs_api_e2e](https://github.com/soxoj/socid-extractor/search?q=test_streamlabs_api_e2e) |  |
-183 | Donatty API | [donatty_api_e2e](https://github.com/soxoj/socid-extractor/search?q=test_donatty_api_e2e) |  |
+183 | Donatty API | [donatty_api_e2e](https://github.com/soxoj/socid-extractor/search?q=test_donatty_api_e2e) | requests from GitHub Actions CI servers are blocked |
 184 | VisnessCard API | [visnesscard_api_e2e](https://github.com/soxoj/socid-extractor/search?q=test_visnesscard_api_e2e) | requests from GitHub Actions CI servers are blocked |
 185 | Codeforces API |  |  |
 186 | Discogs API |  |  |
@@ -304,7 +304,7 @@
 299 | Speaker Deck profile | [speaker_deck_profile](https://github.com/soxoj/socid-extractor/search?q=test_speaker_deck_profile), [speaker_deck_profile_pro](https://github.com/soxoj/socid-extractor/search?q=test_speaker_deck_profile_pro) |  |
 300 | HackerOne profile | [hackerone_profile](https://github.com/soxoj/socid-extractor/search?q=test_hackerone_profile) |  |
 301 | crates.io user API | [crates_io_user_api](https://github.com/soxoj/socid-extractor/search?q=test_crates_io_user_api), [crates_io_user_mutation](https://github.com/soxoj/socid-extractor/search?q=test_crates_io_user_mutation) |  |
-302 | MusicBrainz editor | [musicbrainz_editor](https://github.com/soxoj/socid-extractor/search?q=test_musicbrainz_editor) |  |
+302 | MusicBrainz editor | [musicbrainz_editor](https://github.com/soxoj/socid-extractor/search?q=test_musicbrainz_editor) | requests from GitHub Actions CI servers are blocked |
 303 | Speedrun.com user | [speedrun_user](https://github.com/soxoj/socid-extractor/search?q=test_speedrun_user) | anti-bot / captcha / rate limiting from the site |
 304 | RubyGems profile | [rubygems_profile](https://github.com/soxoj/socid-extractor/search?q=test_rubygems_profile) |  |
 305 | LinkedIn public profile | [linkedin_public_profile](https://github.com/soxoj/socid-extractor/search?q=test_linkedin_public_profile) | anti-bot / captcha / rate limiting from the site |
@@ -356,7 +356,7 @@
 351 | Medal | [medal](https://github.com/soxoj/socid-extractor/search?q=test_medal) |  |
 352 | Stan Store | [stan_store](https://github.com/soxoj/socid-extractor/search?q=test_stan_store) |  |
 353 | Nexus Mods | [nexus_mods](https://github.com/soxoj/socid-extractor/search?q=test_nexus_mods) | site refuses plain requests; needs browser TLS impersonation, as maigret does |
-354 | lit.link | [lit_link](https://github.com/soxoj/socid-extractor/search?q=test_lit_link) |  |
+354 | lit.link | [lit_link](https://github.com/soxoj/socid-extractor/search?q=test_lit_link) | requests from GitHub Actions CI servers are blocked |
 355 | Donatik | [donatik](https://github.com/soxoj/socid-extractor/search?q=test_donatik) |  |
 356 | Udio | [udio](https://github.com/soxoj/socid-extractor/search?q=test_udio) |  |
 357 | Whatnot | [whatnot](https://github.com/soxoj/socid-extractor/search?q=test_whatnot) | Cloudflare refuses the requests client (403); maigret gets the page |
@@ -381,4 +381,4 @@
 376 | PeerTube API | [peertube_api](https://github.com/soxoj/socid-extractor/search?q=test_peertube_api) |  |
 377 | DataLife Engine | [datalife_engine](https://github.com/soxoj/socid-extractor/search?q=test_datalife_engine) |  |
 
-The table has been updated at 2026-12-30 05:10:57.673578 UTC
+The table has been updated at 2026-12-30 05:56:40.704138 UTC
