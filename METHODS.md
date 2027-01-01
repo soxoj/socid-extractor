@@ -298,7 +298,7 @@
 293 | DEV Community profile | [dev_community_profile](https://github.com/soxoj/socid-extractor/search?q=test_dev_community_profile) |  |
 294 | Strava athlete | [strava_athlete](https://github.com/soxoj/socid-extractor/search?q=test_strava_athlete) |  |
 295 | note profile | [note_profile](https://github.com/soxoj/socid-extractor/search?q=test_note_profile) |  |
-296 | Ultimate Guitar profile | [ultimate_guitar_profile](https://github.com/soxoj/socid-extractor/search?q=test_ultimate_guitar_profile) |  |
+296 | Ultimate Guitar profile | [ultimate_guitar_profile](https://github.com/soxoj/socid-extractor/search?q=test_ultimate_guitar_profile) | requests from GitHub Actions CI servers are blocked |
 297 | Laracasts profile | [laracasts_profile](https://github.com/soxoj/socid-extractor/search?q=test_laracasts_profile) |  |
 298 | Genius user | [genius_user](https://github.com/soxoj/socid-extractor/search?q=test_genius_user) | anti-bot / captcha / rate limiting from the site |
 299 | Speaker Deck profile | [speaker_deck_profile](https://github.com/soxoj/socid-extractor/search?q=test_speaker_deck_profile), [speaker_deck_profile_pro](https://github.com/soxoj/socid-extractor/search?q=test_speaker_deck_profile_pro) |  |
@@ -381,4 +381,4 @@
 376 | PeerTube API | [peertube_api](https://github.com/soxoj/socid-extractor/search?q=test_peertube_api) |  |
 377 | DataLife Engine | [datalife_engine](https://github.com/soxoj/socid-extractor/search?q=test_datalife_engine) |  |
 
-The table has been updated at 2026-12-30 05:56:40.704138 UTC
+The table has been updated at 2027-01-01 07:35:30.270133 UTC

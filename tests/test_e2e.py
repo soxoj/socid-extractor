@@ -2447,6 +2447,7 @@ def test_note_profile():
     assert info.get('twitter_username') == 'aonsager'
 
 
+@pytest.mark.github_failed
 def test_ultimate_guitar_profile():
     """Ultimate Guitar profile"""
     info = extract(parse('https://www.ultimate-guitar.com/u/alex')[0])
