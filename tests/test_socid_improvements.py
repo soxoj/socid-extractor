@@ -3755,3 +3755,18 @@ def test_my_mail_makes_no_request_of_its_own(monkeypatch):
     assert info['mail_uid'] == info['au_id'] == '42'
 
     assert 'mail_uid' not in extract(page % '')
+
+
+def test_parse_datetime_accepts_float_epoch_timestamps():
+    """Reddit's createdUtc (and friends) arrive as floats like 1700000000.0.
+
+    **Check:** float and decimal-string epochs format like their integer
+    forms instead of coming back unformatted, fractional seconds included.
+    """
+    from socid_extractor.utils import parse_datetime
+
+    assert parse_datetime(1700000000.0) == '2023-11-14 22:13:20 UTC'
+    assert parse_datetime('1700000000.5') == '2023-11-14 22:13:20.500 UTC'
+    assert parse_datetime(1700000000000.0) == '2023-11-14 22:13:20 UTC'
+    # The integer and date forms keep their existing formatting.
+    assert parse_datetime(1700000000) == '2023-11-14 22:13:20 UTC'
