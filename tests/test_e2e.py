@@ -2766,6 +2766,8 @@ def test_zoomit_ir():
 
     assert info.get('uid') == '687e545e-eacb-4bd8-bdc0-70be06dba7e4'
     assert info.get('username') == 'rezaghezi'
+    assert info.get('fullname') not in (None, 'rezaghezi')
+    assert info.get('image').startswith('https://api2.zoomit.ir/media/')
 
 
 def test_audius_api():
