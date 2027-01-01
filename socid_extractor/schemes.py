@@ -8601,9 +8601,13 @@ schemes = {
                          username=lambda x: _url_tail(x['_page_url']).replace(' ', '-'),
                          phone=lambda x: x.get('telephone'), email=lambda x: x.get('email'),
                          state=lambda x: _ld_address(x).get('addressRegion')),
-    'Zoomit.ir': _ld_scheme('zoomit.ir', ['https://www.zoomit.ir/author/', 'ProfilePage'],
-                            uid=lambda x: _url_tail(x['url']), username=lambda x: x.get('name'),
-                            fullname=None, company=None),
+    'Zoomit.ir': _object_scheme('zoomit.ir', ['self.__next_f', 'https://www.zoomit.ir/author/', 'ProfilePage'], _rsc_object('userId', 'username', 'fullName'), {
+        'uid': lambda x: x.get('userId'),
+        'username': lambda x: x.get('username'),
+        'fullname': lambda x: x.get('fullName'),
+        'bio': lambda x: x.get('bio'),
+        'image': lambda x: 'https://api2.zoomit.ir/media/' + x['avatar'],
+    }),
     # -- public JSON APIs --
     'Audius API': _object_scheme('api.audius.co', ['"handle_lc"', '"creator_node_endpoint"'], lambda p: json.loads(p)['data'], {
         'uid': lambda x: x.get('user_id') or x.get('id'),
