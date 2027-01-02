@@ -2761,6 +2761,8 @@ def test_zillow():
     assert info.get('username') == 'Maggie-Alegria'
 
 
+# answers 503 (maintenance) to everyone since 2027-01-02; unmark once it is back
+@pytest.mark.github_failed
 def test_zoomit_ir():
     """Zoomit.ir"""
     info = extract(parse('https://www.zoomit.ir/user/rezaghezi/')[0])
@@ -3147,12 +3149,12 @@ def test_sofurry():
 
 def test_peertube_api():
     """PeerTube API"""
-    body, status = parse('https://framatube.org/api/v1/accounts/framasoft', timeout=10)
+    body, status = parse('https://video.blender.org/api/v1/accounts/blender', timeout=10)
     assert status == 200
     info = extract(body)
 
     assert info.get('_extractor') == 'PeerTube API'
-    assert info.get('username') == 'framasoft'
+    assert info.get('username') == 'blender'
     assert info.get('created_at', '').startswith('20')
     assert info.get('follower_count', '').isdigit()
 

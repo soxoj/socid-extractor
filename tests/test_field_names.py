@@ -96,7 +96,7 @@ youtube_channel youtube_url youtube_username
 
 
 def documented_names():
-    doc = (ROOT / 'FIELDS.md').read_text()
+    doc = (ROOT / 'FIELDS.md').read_text(encoding='utf-8')
     # first column of every table row, plus the bare names in the code blocks
     names = set(re.findall(r'^\| `([a-z_0-9]+)`', doc, re.M))
     names |= set(re.findall(r'^([a-z_0-9]+)\s+#', doc, re.M))
