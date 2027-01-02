@@ -74,6 +74,12 @@ print(socid_extractor.extract(r.text))
 $ socid_extractor --url https://example.com/foo --skip-fetch-if-no-url-hint
 ```
 
+**Saved pages:** use `--file` to read a page from disk. A few schemes also need its address, so add `--url` with the exact address it was saved from. The page is not downloaded:
+
+```sh
+$ socid_extractor --file users.json --url 'https://forum.example/api/users?filter[q]=alice'
+```
+
 ## Supported sites
 
 [**250+ schemes**, covering roughly 2,000 of the sites Maigret checks — see METHODS.md for the full list.](https://github.com/soxoj/socid-extractor/blob/master/METHODS.md)

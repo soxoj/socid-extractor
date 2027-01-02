@@ -1,7 +1,12 @@
 """Tests for the command line interface."""
+import json
 import os
 import subprocess
 import sys
+
+import pytest
+
+from socid_extractor import cli
 
 PAGE = '<title>caf\u00e9 \u00c1 \u201d</title>'
 SCRIPT = """
@@ -27,3 +32,22 @@ def test_file_option_reads_utf8(tmp_path):
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == f'page: {ascii(PAGE)}'
+
+
+def test_file_option_uses_url(tmp_path, monkeypatch, capsys):
+    # Flarum's search answers with several users; the address says which one was asked for.
+    users = [
+        {'type': 'users', 'id': str(uid), 'attributes': {'username': name, 'displayName': name, 'joinTime': '2020-01-02'}}
+        for uid, name in enumerate(['alice2', 'alice'], start=1)
+    ]
+    page = tmp_path / 'users.json'
+    page.write_text(json.dumps({'data': users}), encoding='utf-8')
+    monkeypatch.setattr(cli, 'parse', lambda *args, **kwargs: pytest.fail('the page was downloaded'))
+    url = 'https://forum.example/api/users?filter[q]=alice'
+    monkeypatch.setattr(sys, 'argv', ['socid_extractor', '--json', '--file', str(page), '--url', url])
+
+    cli.run()
+
+    info = json.loads(capsys.readouterr().out)
+    assert info['_extractor'] == 'Flarum API'
+    assert info['uid'] == '2'
