@@ -73,13 +73,14 @@ msgstr ""
 #: ../../source/ai-fallback.rst:33 c9bf57297ee64ced9160b67e7d4545e8
 #, python-brace-format
 msgid ""
-"When it does run, it never raises. If there is no API key, the ``openai`` "
-"dependency is missing, the reduced page is too thin, or the model returns "
-"nothing usable, it returns ``{}`` — the same empty result an unmatched page "
-"already produced."
+"When it does run, it never raises. It returns ``{}`` silently if there is no "
+"API key or the reduced page is too thin. Failures such as a missing ``openai`` "
+"dependency, a failed API call, or invalid JSON log a warning and return "
+"``{}``. A model response with no usable fields also returns ``{}``."
 msgstr ""
-"当它确实运行时，它从不抛出异常。如果没有 API 密钥、缺少 ``openai`` 依赖、精简后的页面过于稀薄，或模型未返回任何可用内容，它就返回 "
-"``{}``——与未匹配页面已经产生的空结果相同。"
+"回退运行时不会抛出异常。如果没有 API 密钥，或精简后的页面内容太少，它会直接返回 ``{}``\\ 。"
+"如果缺少 ``openai`` 依赖、API 调用失败或 JSON 无效，它会记录一条警告并返回 ``{}``\\ 。"
+"如果模型响应中没有可用字段，也会返回 ``{}``\\ 。"
 
 #: ../../source/ai-fallback.rst:38 11d69ae3ece746a891ebfc96ccc436cd
 msgid "Enabling it"
@@ -110,11 +111,11 @@ msgstr "在 CLI 上，添加 ``--ai-fallback``\\ ："
 #: ../../source/ai-fallback.rst:72 1c4b200c84db4910826a5f69a0ca161c
 #, python-brace-format
 msgid ""
-"Without a key or without the dependency installed, the call silently returns"
-" ``{}``. The ``openai`` import is lazy, so normal use — the default path "
+"Without a key the call silently returns ``{}``. Without the dependency it "
+"logs a warning and returns ``{}``. The ``openai`` import is lazy, so normal use — the default path "
 "with the flag off — never imports it."
 msgstr ""
-"在没有密钥或没有安装依赖的情况下，该调用会静默返回 ``{}``\\ 。\\ ``openai`` "
+"没有密钥时，该调用会静默返回 ``{}``\\ 。没有安装依赖时，它会记录一条警告并返回 ``{}``\\ 。\\ ``openai`` "
 "的导入是惰性的，因此正常使用——标志关闭的默认路径——永远不会导入它。"
 
 #: ../../source/ai-fallback.rst:77 bd45b5f516754f5998a0527e973f34f4

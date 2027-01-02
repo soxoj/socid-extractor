@@ -22,6 +22,7 @@ scheme that ever starts matching one fails test_fixture_is_uncovered loudly).
 
 import json
 import os
+import subprocess
 import sys
 from datetime import date
 from types import SimpleNamespace
@@ -231,21 +232,57 @@ def test_uncovered_with_flag_calls_ai(monkeypatch):
         'username': 'davidk_reads', '_extractor': 'ai_fallback'}
 
 
-def test_thin_page_short_circuits(monkeypatch):
+def test_thin_page_short_circuits(monkeypatch, caplog):
     # No key needed: reduce_page yields <MIN_CHARS, so extract_with_ai bails
     # before the key check and never imports openai.
     monkeypatch.setenv('OPENAI_API_KEY', 'sk-should-not-be-used')
     assert ai_fallback.extract_with_ai('<html></html>') == {}
-
-
-def test_no_key_returns_empty(monkeypatch):
-    monkeypatch.delenv('OPENAI_API_KEY', raising=False)
-    assert ai_fallback.extract_with_ai(_load('profile_reader')) == {}
+    assert not caplog.records
 
 
 def _fake_openai(create):
     client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
     return SimpleNamespace(OpenAI=lambda: client)
+
+
+def test_no_key_returns_empty(monkeypatch, caplog):
+    monkeypatch.delenv('OPENAI_API_KEY', raising=False)
+    monkeypatch.setitem(sys.modules, 'openai', _fake_openai(
+        lambda **kwargs: pytest.fail('OpenAI called without a key')))
+    assert ai_fallback.extract_with_ai(_load('profile_reader')) == {}
+    assert not caplog.records
+
+
+def test_failed_call_logs_warning(monkeypatch, caplog):
+    def create(**kwargs):
+        raise RuntimeError('model_not_found')
+
+    monkeypatch.setenv('OPENAI_API_KEY', 'sk-test')
+    monkeypatch.setitem(sys.modules, 'openai', _fake_openai(create))
+    assert ai_fallback.extract_with_ai(_load('profile_reader')) == {}
+    assert [(record.levelname, record.getMessage()) for record in caplog.records] == [
+        ('WARNING', 'AI fallback failed: model_not_found')]
+
+
+def test_cli_logs_fallback_warning_by_default(tmp_path):
+    (tmp_path / 'openai.py').write_text(
+        "def OpenAI():\n"
+        "    raise RuntimeError('model_not_found')\n",
+        encoding='utf-8',
+    )
+    page = os.path.join(FIXTURES, 'profile_reader.html')
+    result = subprocess.run(
+        [sys.executable, '-B', '-m', 'socid_extractor.cli', '--file', page,
+         '--ai-fallback', '--json'],
+        env={**os.environ, 'PYTHONPATH': str(tmp_path), 'OPENAI_API_KEY': 'sk-test'},
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {}
+    assert 'WARNING: AI fallback failed: model_not_found' in result.stderr
 
 
 def test_request_fits_a_reasoning_model(monkeypatch):

@@ -8,6 +8,7 @@
 * Add extraction for the PeerTube accounts API (uid, username, fullname, bio, image, registration, last update, follower and following counts). 376 of the 401 PeerTube instances asked from maigret's database answered with an account.
 * Add extraction for DataLife Engine sites (username, fullname, image, group, location, registration, last visit, publication and comment counts). Read by the labels of the stock profile template in Russian, Ukrainian and English, since every site has its own markup: 541 of the 781 DLE sites that answered from maigret's database give a profile.
 * The AI fallback uses `gpt-6-luna` instead of `gpt-4o`, which OpenAI shuts down on 14 January 2027.
+* The AI fallback logs failures at warning level and still returns an empty result. The command line now shows warnings by default.
 * XenForo: the username no longer carries the member title ("New member") or a badge such as a verified tick on themes that put them next to or inside the name.
 * More schemes for Dutch sites: Pixelfed profiles (fotofed.nl, echobeach.nl and any other instance), Escapetalk, FR-Fans and Bierista.
 * phpBB profile pages give the member id and join date on boards that hide search from guests, read from the page's canonical link.
