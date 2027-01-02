@@ -334,7 +334,7 @@
 329 | Wellfound | [wellfound](https://github.com/soxoj/socid-extractor/search?q=test_wellfound) |  |
 330 | Werk aan de Muur | [werk_aan_de_muur](https://github.com/soxoj/socid-extractor/search?q=test_werk_aan_de_muur) | site refuses plain requests; needs browser TLS impersonation, as maigret does |
 331 | Zillow | [zillow](https://github.com/soxoj/socid-extractor/search?q=test_zillow) | site refuses plain requests; needs browser TLS impersonation, as maigret does |
-332 | Zoomit.ir | [zoomit_ir](https://github.com/soxoj/socid-extractor/search?q=test_zoomit_ir) |  |
+332 | Zoomit.ir | [zoomit_ir](https://github.com/soxoj/socid-extractor/search?q=test_zoomit_ir) | requests from GitHub Actions CI servers are blocked |
 333 | Audius API | [audius_api](https://github.com/soxoj/socid-extractor/search?q=test_audius_api) |  |
 334 | BeatSaver API | [beatsaver_api](https://github.com/soxoj/socid-extractor/search?q=test_beatsaver_api) |  |
 335 | Itaku API | [itaku_api](https://github.com/soxoj/socid-extractor/search?q=test_itaku_api) |  |
@@ -381,4 +381,4 @@
 376 | PeerTube API | [peertube_api](https://github.com/soxoj/socid-extractor/search?q=test_peertube_api) |  |
 377 | DataLife Engine | [datalife_engine](https://github.com/soxoj/socid-extractor/search?q=test_datalife_engine) |  |
 
-The table has been updated at 2027-01-01 07:35:30.270133 UTC
+The table has been updated at 2027-01-02 07:19:58.549745 UTC
