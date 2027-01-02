@@ -45,12 +45,12 @@ def run():
         description=f'Extract accounts\' identifiers from pages. {len(schemes)} sites (methods) are supported.',
         prog='socid_extractor',
     )
-    parser.add_argument('--url', help='url to parse')
+    parser.add_argument('--url', help='url to parse, or the address a page given with --file was saved from')
     parser.add_argument('--cookies', default='', help='plaintext cookies (a=b; c=d) to make http requests with')
     parser.add_argument('--cookie-jar', help='cookiejar file to make http requests with')
     parser.add_argument('-v', '--verbose', action='store_true', help='display verbose information')
     parser.add_argument('-d', '--debug', action='store_true', help='display debug information')
-    parser.add_argument('--file', help='file to parse')
+    parser.add_argument('--file', help='file to parse; add --url if the site needs the page address')
     parser.add_argument('--activation', type=str, help='use certain type of request activation')
     parser.add_argument(
         '--skip-fetch-if-no-url-hint',
@@ -91,7 +91,7 @@ def run():
     if args.file:
         with open(args.file, encoding='utf-8') as f:
             page = f.read()
-        info = extract(page, use_ai_fallback=args.ai_fallback)
+        info = extract(page, use_ai_fallback=args.ai_fallback, request_url=args.url)
         if args.json:
             print(json.dumps(jsonify_info(info), ensure_ascii=False, indent=2, default=str))
         elif info:
