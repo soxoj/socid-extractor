@@ -7,7 +7,9 @@ Each test documents *what* is verified (see docstrings on test functions and ass
 import json
 
 import pytest
+import requests
 
+from socid_extractor.activation import get_twitter_headers, get_vimeo_headers
 from socid_extractor.main import extract, mutate_url
 from socid_extractor.postprocessor import Gravatar, StripInvalidGravatarUrls
 from socid_extractor.schemes import schemes
@@ -3755,3 +3757,19 @@ def test_my_mail_makes_no_request_of_its_own(monkeypatch):
     assert info['mail_uid'] == info['au_id'] == '42'
 
     assert 'mail_uid' not in extract(page % '')
+
+
+@pytest.mark.parametrize('activation', [get_twitter_headers, get_vimeo_headers])
+def test_activation_request_has_a_timeout(monkeypatch, activation):
+    """A server that never answers must not hang `--activation`."""
+    timeouts = []
+
+    def no_answer(url, **kwargs):
+        timeouts.append(kwargs.get('timeout'))
+        raise requests.Timeout
+
+    monkeypatch.setattr('requests.get', no_answer)
+    monkeypatch.setattr('requests.post', no_answer)
+    with pytest.raises(requests.Timeout):
+        activation('')
+    assert timeouts == [10]
