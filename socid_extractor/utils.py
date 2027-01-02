@@ -67,7 +67,21 @@ def enrich_link(html_url):
 def parse_datetime(t):
     if not t:
         return ''
-    elif len(str(t)) < 10:
+
+    # Epoch timestamps also arrive as floats (e.g. Reddit's createdUtc is
+    # 1700000000.0) or decimal strings; the length checks below only match
+    # the integer forms, so those used to come back unformatted. Keep the
+    # same convention: a 10-digit integer part is seconds, 13 is millis.
+    if (isinstance(t, float) and math.isfinite(t)) or (isinstance(t, str) and re.fullmatch(r'-?\d+\.\d+', t.strip())):
+        integer_part = str(abs(int(float(t))))
+        if len(integer_part) in (10, 13):
+            value = float(t) / 1000.0 if len(integer_part) == 13 else float(t)
+            dt = datetime.fromtimestamp(value, tz=timezone.utc)
+            if dt.microsecond:
+                return dt.strftime('%Y-%m-%d %H:%M:%S.{:03d} %Z'.format(dt.microsecond // 1000))
+            return dt.strftime('%Y-%m-%d %H:%M:%S %Z')
+
+    if len(str(t)) < 10:
         t = math.floor(datetime.today().timestamp()) - t
 
     if len(str(t)) == 10 and not '-' in str(t):
